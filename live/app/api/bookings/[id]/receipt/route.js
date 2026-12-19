@@ -7,6 +7,7 @@ export async function GET(request, { params }) {
     if (!me) return new Response('Sign in required', { status: 401 });
     if (!['admin','superadmin'].includes(me.role)) return new Response('Access denied', { status: 403 });
     const { id } = await params;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return new Response('Invalid booking ID', { status: 400 });
     const result = await db().query('SELECT receipt_data, receipt_type FROM bookings WHERE id::text=$1', [id]);
     const receipt = result.rows[0];
     if (!receipt?.receipt_data) return new Response('Receipt not found', { status: 404 });

@@ -7,6 +7,19 @@ const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 const maxReceiptBytes = 2 * 1024 * 1024;
 
+function matchesMagicBytes(buf, mime) {
+  if (!buf || buf.length < 5) return false;
+  if (mime === 'image/jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (mime === 'image/png') {
+    return buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+  }
+  if (mime === 'application/pdf') {
+    return buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2d;
+  }
+  return false;
+}
+
 export async function POST(request) {
   let client;
   try {
@@ -39,6 +52,9 @@ export async function POST(request) {
         return json({ error: 'Payment screenshot must be 2 MB or smaller.' }, 400);
       }
       receiptBuffer = Buffer.from(await file.arrayBuffer());
+      if (!matchesMagicBytes(receiptBuffer, file.type)) {
+        return json({ error: 'Uploaded file content does not match JPG, PNG, or PDF.' }, 400);
+      }
       receiptType = file.type;
     } else {
       const body = await request.json().catch(() => null);
@@ -59,6 +75,7 @@ export async function POST(request) {
       return json({ error: 'Enter a valid transaction or UTR reference (4–100 characters).' }, 400);
     }
 
+    await db().query('SELECT expire_unpaid_reservations()');
     client = await db().connect();
     await client.query('BEGIN');
 

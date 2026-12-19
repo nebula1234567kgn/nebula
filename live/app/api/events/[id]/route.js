@@ -4,7 +4,9 @@ export async function PATCH(request,{params}) {
  try {
   const me=await identity(auth);
   if(!me||!['admin','superadmin'].includes(me.role)) return Response.json({error:'Organizer access required'},{status:403});
-  const {id}=await params; const body=await request.json();
+  const {id}=await params;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return Response.json({error:'Invalid event ID'},{status:400});
+  const body=await request.json();
   let result;
   if (typeof body.active==='boolean') {
    result=await db().query('UPDATE events SET active=$1 WHERE id::text=$2 RETURNING id',[body.active,id]);

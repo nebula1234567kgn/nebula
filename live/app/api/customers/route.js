@@ -6,8 +6,9 @@ export async function GET(request){
   const me=await identity(auth);
   if(!me)return Response.json({error:'Sign in required.'},{status:401});
   if(!['admin','superadmin'].includes(me.role))return Response.json({error:'Admin access required.'},{status:403});
-  const url=new URL(request.url), query=(url.searchParams.get('q')||'').trim(), pageText=url.searchParams.get('page')||'0';
-  if(query.length>100||!/^\d{1,5}$/.test(pageText))return Response.json({error:'Invalid search or page.'},{status:400});
+  const url=new URL(request.url), rawQuery=(url.searchParams.get('q')||'').trim(), pageText=url.searchParams.get('page')||'0';
+  if(rawQuery.length>100||!/^\d{1,5}$/.test(pageText))return Response.json({error:'Invalid search or page.'},{status:400});
+  const query=rawQuery.replace(/[\\%_]/g,'\\$&');
   const page=Number(pageText), pageSize=25;
   const {rows}=await db().query(`WITH matching_users AS (
    SELECT u.id,u.name,u.email,u."emailVerified",u."createdAt" FROM neon_auth."user" u
