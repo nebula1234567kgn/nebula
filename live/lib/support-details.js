@@ -13,5 +13,9 @@ export function getSupportDetails() {
     address: process.env.SUPPORT_ADDRESS ?? defaults.address,
     whatsapp: process.env.SUPPORT_WHATSAPP ?? defaults.whatsapp,
     hours: process.env.SUPPORT_HOURS ?? defaults.hours,
+    upiId: process.env.PAYMENT_UPI_ID ?? '',
+    upiQrUrl: process.env.PAYMENT_UPI_QR_URL || '/payment-qr.jpeg',
+    upiId: process.env.PAYMENT_UPI_ID ?? '',
+    upiQrUrl: process.env.PAYMENT_UPI_QR_URL || '/payment-qr.jpeg',
   };
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 
 const draftKey = 'lottery-booking-draft';
 
@@ -33,6 +34,13 @@ export default function BookingClient() {
   const [account, setAccount] = useState(undefined);
   const [loadingAccount, setLoadingAccount] = useState(true);
   const [formError, setFormError] = useState('');
+  const [checkoutStep, setCheckoutStep] = useState('details');
+  const [reservedBookings, setReservedBookings] = useState([]);
+  const [transactionId, setTransactionId] = useState('');
+  const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptPreview, setReceiptPreview] = useState('');
+  const [paymentConfig, setPaymentConfig] = useState({ upiId: '', upiQrUrl: '' });
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const detailsDialog = useRef(null);
 
   useEffect(() => {
@@ -68,6 +76,15 @@ export default function BookingClient() {
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
+
+    fetch('/api/site-info', { signal: controller.signal, cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : {}))
+      .then(info => {
+        if (!controller.signal.aborted) {
+          setPaymentConfig({ upiId: info.upiId || '', upiQrUrl: info.upiQrUrl || '' });
+        }
+      })
+      .catch(() => {});
 
     fetch('/api/bookings', { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
@@ -130,6 +147,11 @@ export default function BookingClient() {
     }
     setMessage('');
     setFormError('');
+    setCheckoutStep('details');
+    setReservedBookings([]);
+    setTransactionId('');
+    setReceiptFile(null);
+    setReceiptPreview('');
     detailsDialog.current.showModal();
   }
 
@@ -170,15 +192,67 @@ export default function BookingClient() {
       setSelected([]);
       writeDraft([]);
       form.reset();
-      detailsDialog.current.close();
-      setConfirmed(true);
-      setMessage('Tickets reserved for 15 minutes. View your booking in My Tickets.');
+      setReservedBookings(result.bookings || []);
+      setCheckoutStep('payment');
+      setMessage('Tickets reserved for 15 minutes. Complete payment to view your booking in the dashboard.');
     } catch (error) {
       setFormError(error.message);
     } finally {
       setBusy(false);
     }
   }
+
+  async function submitPayment(event) {
+    event.preventDefault();
+    if (!reservedBookings.length) return;
+    setBusy(true);
+    setFormError('');
+    try {
+      const fd = new FormData();
+      fd.append('bookingIds', JSON.stringify(reservedBookings.map(b => b.id)));
+      fd.append('transactionId', transactionId.trim());
+      if (receiptFile) fd.append('receipt', receiptFile);
+
+      const response = await fetch('/api/bookings/pay', {
+        method: 'POST',
+        body: fd,
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || 'Unable to submit payment.');
+      detailsDialog.current.close();
+      window.location.assign('/status#bookings-list');
+    } catch (error) {
+      setFormError(error.message);
+      setBusy(false);
+    }
+  }
+
+  const reservedTotalPaise = reservedBookings.reduce((sum, b) => sum + Number(b.amount_paise || 0), 0);
+
+  useEffect(() => {
+    if (checkoutStep !== 'payment' || !reservedBookings.length || paymentConfig.upiQrUrl || !paymentConfig.upiId) {
+      setQrDataUrl('');
+      return;
+    }
+    const amount = (reservedTotalPaise / 100).toFixed(2);
+    const note = reservedBookings.map(b => b.code).join(',').slice(0, 50);
+    const upiUri = `upi://pay?pa=${encodeURIComponent(paymentConfig.upiId)}&pn=${encodeURIComponent('Kerala Lottery')}&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}`;
+    let cancelled = false;
+    QRCode.toDataURL(upiUri, { width: 220, margin: 1 })
+      .then(url => { if (!cancelled) setQrDataUrl(url); })
+      .catch(() => { if (!cancelled) setQrDataUrl(''); });
+    return () => { cancelled = true; };
+  }, [checkoutStep, reservedBookings, reservedTotalPaise, paymentConfig.upiId, paymentConfig.upiQrUrl]);
+
+  useEffect(() => {
+    if (!receiptFile || !receiptFile.type.startsWith('image/')) {
+      setReceiptPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(receiptFile);
+    setReceiptPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [receiptFile]);
 
   return (
     <main className="booking-page">
@@ -366,90 +440,162 @@ export default function BookingClient() {
           if (busy) event.preventDefault();
         }}
       >
-        <form className="booking-form" onSubmit={save} key={account?.email}>
-          <p className="checkout-kicker">Ticket reservation</p>
-          <h2 id="booking-details-title">Booking details</h2>
-          <p>Enter your details to reserve your selected tickets.</p>
-          <p className="checkout-codes">{selected.join(' · ')}</p>
-          <label className="form-field">
-            <span>Full name</span>
-            <input
-              name="name"
-              autoComplete="name"
-              defaultValue={account?.name ?? ''}
-              minLength={2}
-              maxLength={100}
-              required
-            />
-          </label>
-          <label className="form-field">
-            <span>Email</span>
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={account?.email ?? ''}
-              readOnly
-            />
-          </label>
-          <div className="form-row">
+        {checkoutStep === 'details' ? (
+          <form className="booking-form" onSubmit={save} key={account?.email}>
+            <p className="checkout-kicker">Step 2 of 3 · Customer details</p>
+            <h2 id="booking-details-title">Booking details</h2>
+            <p>Enter your details to reserve your selected tickets and proceed to payment.</p>
+            <p className="checkout-codes">{selected.join(' · ')}</p>
             <label className="form-field">
-              <span>Mobile number</span>
+              <span>Full name</span>
               <input
-                name="mobile"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                pattern="[0-9]{10}"
-                maxLength={10}
-                placeholder="10 digits"
+                name="name"
+                autoComplete="name"
+                defaultValue={account?.name ?? ''}
+                minLength={2}
+                maxLength={100}
                 required
               />
             </label>
             <label className="form-field">
-              <span>Pincode</span>
+              <span>Email</span>
               <input
-                name="pincode"
-                inputMode="numeric"
-                autoComplete="postal-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                placeholder="6 digits"
-                required
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={account?.email ?? ''}
+                readOnly
               />
             </label>
-          </div>
-          <div className="form-row">
-            <label className="form-field">
-              <span>State</span>
-              <input name="state" autoComplete="address-level1" minLength={2} maxLength={80} required />
+            <div className="form-row">
+              <label className="form-field">
+                <span>Mobile number</span>
+                <input
+                  name="mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  placeholder="10 digits"
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Pincode</span>
+                <input
+                  name="pincode"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  placeholder="6 digits"
+                  required
+                />
+              </label>
+            </div>
+            <div className="form-row">
+              <label className="form-field">
+                <span>State</span>
+                <input name="state" autoComplete="address-level1" minLength={2} maxLength={80} required />
+              </label>
+              <label className="form-field">
+                <span>City</span>
+                <input name="city" autoComplete="address-level2" minLength={2} maxLength={80} required />
+              </label>
+            </div>
+            <label className="form-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.5rem' }}>
+              <input type="checkbox" name="ageDeclared" required style={{ width: 'auto' }} />
+              <span>I confirm that I am 18 years of age or older.</span>
             </label>
-            <label className="form-field">
-              <span>City</span>
-              <input name="city" autoComplete="address-level2" minLength={2} maxLength={80} required />
-            </label>
-          </div>
-          <label className="form-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.5rem' }}>
-            <input type="checkbox" name="ageDeclared" required style={{ width: 'auto' }} />
-            <span>I confirm that I am 18 years of age or older.</span>
-          </label>
-          {formError && (
-            <p className="dash-error" role="alert">
-              {formError}
+            {formError && (
+              <p className="dash-error" role="alert">
+                {formError}
+              </p>
+            )}
+            <button type="submit" className="button checkout-primary" disabled={busy}>
+              {busy ? 'Reserving…' : 'Continue to payment →'}
+            </button>
+            <button
+              type="button"
+              className="checkout-back"
+              disabled={busy}
+              onClick={() => detailsDialog.current.close()}
+            >
+              Back to numbers
+            </button>
+          </form>
+        ) : (
+          <form className="booking-form" onSubmit={submitPayment}>
+            <p className="checkout-kicker">Step 3 of 3 · Scan QR &amp; upload payment screenshot</p>
+            <h2 id="booking-details-title">Scan QR &amp; verify payment</h2>
+            <p>Scan the UPI QR code below to pay, then upload your payment screenshot and transaction ID to view your ticket in the dashboard.</p>
+            <p className="checkout-codes">
+              {reservedBookings.map(b => b.code).join(' · ')} — Total: ₹{(reservedTotalPaise / 100).toFixed(2)}
             </p>
-          )}
-          <button type="submit" className="button checkout-primary" disabled={busy}>
-            {busy ? 'Reserving…' : 'Confirm reservation'}
-          </button>
-          <button
-            type="button"
-            className="checkout-back"
-            disabled={busy}
-            onClick={() => detailsDialog.current.close()}
-          >
-            Back to numbers
-          </button>
-        </form>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', padding: '1rem', border: '1px solid #d9dfd7', borderRadius: '12px', background: '#fafbf9', marginBottom: '0.75rem' }}>
+              {paymentConfig.upiQrUrl ? (
+                <img src={paymentConfig.upiQrUrl} alt="UPI Payment QR Code" style={{ width: '200px', height: '200px', objectFit: 'contain', borderRadius: '8px' }} />
+              ) : qrDataUrl ? (
+                <img src={qrDataUrl} alt="UPI Payment QR Code" style={{ width: '200px', height: '200px', borderRadius: '8px' }} />
+              ) : (
+                <div style={{ width: '200px', height: '140px', display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0.75rem', border: '1px dashed #9aa79a', borderRadius: '8px', fontSize: '0.85rem', color: '#4f5d50' }}>
+                  QR code ready — set <code>PAYMENT_UPI_ID</code> or <code>PAYMENT_UPI_QR_URL</code> in <code>.env.local</code>
+                </div>
+              )}
+              {paymentConfig.upiId && (
+                <strong style={{ fontSize: '0.9rem' }}>UPI ID: {paymentConfig.upiId}</strong>
+              )}
+              <small style={{ color: '#4f5d50' }}>Payable amount: ₹{(reservedTotalPaise / 100).toFixed(2)} · Held for 15 minutes</small>
+            </div>
+            <label className="form-field">
+              <span>Upload payment screenshot (JPG, PNG or PDF, max 2 MB)</span>
+              <input
+                name="receipt"
+                type="file"
+                accept="image/jpeg,image/png,application/pdf"
+                onChange={e => setReceiptFile(e.target.files?.[0] || null)}
+                required
+              />
+            </label>
+            {receiptPreview && (
+              <div style={{ marginBottom: '0.75rem', textAlign: 'center' }}>
+                <img src={receiptPreview} alt="Selected payment screenshot preview" style={{ maxHeight: '140px', borderRadius: '8px', border: '1px solid #d9dfd7' }} />
+              </div>
+            )}
+            <label className="form-field">
+              <span>Transaction / UTR reference</span>
+              <input
+                name="transactionId"
+                value={transactionId}
+                onChange={e => setTransactionId(e.target.value)}
+                minLength={4}
+                maxLength={100}
+                placeholder="Enter 12-digit UTR / UPI transaction ID"
+                required
+              />
+            </label>
+            {formError && (
+              <p className="dash-error" role="alert">
+                {formError}
+              </p>
+            )}
+            <button type="submit" className="button checkout-primary" disabled={busy}>
+              {busy ? 'Uploading & verifying…' : 'Submit payment screenshot & go to dashboard →'}
+            </button>
+            <button
+              type="button"
+              className="checkout-back"
+              disabled={busy}
+              onClick={() => {
+                detailsDialog.current.close();
+                window.location.assign('/status#bookings-list');
+              }}
+            >
+              Pay later &amp; go to dashboard →
+            </button>
+          </form>
+        )}
       </dialog>
 
       <div className="booking-total">

@@ -1,0 +1,107 @@
+import { auth } from '../../../../lib/auth';
+import { db, identity } from '../../../../lib/db';
+
+const privateHeaders = { 'Cache-Control': 'private, no-store' };
+const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
+const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const allowedTypes = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+const maxReceiptBytes = 2 * 1024 * 1024;
+
+export async function POST(request) {
+  let client;
+  try {
+    const me = await identity(auth);
+    if (!me) return json({ error: 'Sign in required.' }, 401);
+
+    const contentType = request.headers.get('content-type') || '';
+    let bookingIds = [];
+    let transactionId = '';
+    let receiptBuffer = null;
+    let receiptType = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      const form = await request.formData();
+      const rawIds = form.get('bookingIds');
+      try {
+        bookingIds = JSON.parse(typeof rawIds === 'string' ? rawIds : '[]');
+      } catch {
+        bookingIds = [];
+      }
+      transactionId = typeof form.get('transactionId') === 'string' ? form.get('transactionId').trim() : '';
+      const file = form.get('receipt');
+      if (!file || typeof file !== 'object' || !('size' in file) || file.size <= 0) {
+        return json({ error: 'Please upload your payment screenshot for verification.' }, 400);
+      }
+      if (!allowedTypes.has(file.type)) {
+        return json({ error: 'Payment screenshot must be a JPG, PNG, or PDF file.' }, 400);
+      }
+      if (file.size > maxReceiptBytes) {
+        return json({ error: 'Payment screenshot must be 2 MB or smaller.' }, 400);
+      }
+      receiptBuffer = Buffer.from(await file.arrayBuffer());
+      receiptType = file.type;
+    } else {
+      const body = await request.json().catch(() => null);
+      bookingIds = Array.isArray(body?.bookingIds) ? body.bookingIds : [];
+      transactionId = typeof body?.transactionId === 'string' ? body.transactionId.trim() : '';
+    }
+
+    if (
+      !Array.isArray(bookingIds) ||
+      bookingIds.length < 1 ||
+      bookingIds.length > 20 ||
+      bookingIds.some(id => typeof id !== 'string' || !uuidRe.test(id))
+    ) {
+      return json({ error: 'Invalid booking selection.' }, 400);
+    }
+
+    if (transactionId.length < 4 || transactionId.length > 100) {
+      return json({ error: 'Enter a valid transaction or UTR reference (4–100 characters).' }, 400);
+    }
+
+    client = await db().connect();
+    await client.query('BEGIN');
+
+    const { rows: bookings } = await client.query(
+      `SELECT b.id, b.user_id, b.payment_status
+       FROM bookings b
+       WHERE b.id = ANY($1::uuid[])
+       FOR UPDATE`,
+      [bookingIds]
+    );
+
+    if (bookings.length !== bookingIds.length || bookings.some(b => b.user_id !== me.user.id)) {
+      await client.query('ROLLBACK');
+      return json({ error: 'One or more bookings could not be found for your account.' }, 404);
+    }
+
+    if (bookings.some(b => b.payment_status !== 'pending')) {
+      await client.query('ROLLBACK');
+      return json({ error: 'One or more bookings are no longer pending payment.' }, 409);
+    }
+
+    for (const b of bookings) {
+      await client.query(
+        `UPDATE bookings
+         SET transaction_id = $1,
+             receipt_data = COALESCE($2, receipt_data),
+             receipt_type = COALESCE($3, receipt_type)
+         WHERE id = $4`,
+        [transactionId, receiptBuffer, receiptType, b.id]
+      );
+      await client.query(
+        `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'payment_submitted')`,
+        [me.user.id, b.id]
+      );
+    }
+
+    await client.query('COMMIT');
+    return json({ ok: true, updated: bookings.length });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Payment submission failed', error);
+    return json({ error: 'Unable to save payment details right now.' }, 500);
+  } finally {
+    client?.release();
+  }
+}
