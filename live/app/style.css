@@ -99,3 +99,57 @@ html{scroll-padding-top:80px}.dashboard-section{padding-top:90px;padding-bottom:
 .demo-customer-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px 16px;margin:12px 0}
 .demo-customer-details dt{font-weight:700}
 .demo-customer-details dd{margin:2px 0 0;overflow-wrap:anywhere}
+
+
+/* Mobile responsiveness & touch-friendly layout */
+html,body{overflow-x:clip;max-width:100%}
+.booking-page{padding-bottom:120px}
+.checkout-dialog{width:min(94vw,520px);max-height:92dvh;overflow-y:auto;border:0;border-radius:16px;padding:0;margin:auto}
+.checkout-dialog::backdrop{background:rgba(8,22,16,.65)}
+
+@media(max-width:768px){
+  .reference-topline{height:auto;min-height:34px;padding:6px 4vw;flex-wrap:wrap;gap:4px 12px;font-size:10px}
+  .topbar,.page-nav{height:auto;min-height:64px;padding:10px 4vw;flex-wrap:wrap;gap:10px}
+  .page-nav .links{width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+  .mobile-links{overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;padding:10px 4vw;gap:16px}
+  .reference-ticker{padding:10px 4vw;gap:12px;overflow-x:auto;white-space:nowrap}
+  .hero.reference-carousel{height:auto;min-height:200px;max-height:300px}
+  .reference-carousel-image{height:220px;object-fit:cover}
+  .reference-shortcuts{flex-direction:column;padding:20px 4vw;gap:10px}
+  .reference-shortcuts a{width:100%}
+  .jackpot-card,.heritage-section,.vision-layout,.contact-layout,.policy-layout,.analysis-grid{grid-template-columns:1fr!important;gap:18px}
+  .jackpot-art,.heritage-photo,.vision-image{min-height:200px}
+  .officials-grid,.brands-grid,.about-stat-grid,.about-cards,.journey-grid,.compliance-cards,.results-cards{grid-template-columns:1fr!important}
+  .testimonial-stage{gap:6px}
+  .testimonial-card{padding:20px 16px}
+  .quick-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .quick-tabs button{padding:10px 6px;font-size:11px}
+  .quick-track form>div{flex-direction:column;align-items:stretch}
+  .quick-track input,.quick-track button{width:100%}
+  .demo-collections button{flex:1 1 calc(50% - 8px);padding:10px}
+  .ticket-toolbar label{display:flex;flex-direction:column;gap:6px;width:100%}
+  .ticket-toolbar input{width:100%;margin-left:0}
+  .ticket-extras{flex-direction:column;align-items:stretch;gap:10px}
+  .ticket-extras form{display:flex;gap:8px;width:100%}
+  .ticket-extras form input{flex:1;min-width:0}
+  .booking-total{padding:12px 4vw}
+  .booking-total>div{flex-wrap:wrap;gap:10px}
+  .booking-continue{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .dash-nav button,.dash-actions button{min-height:40px;padding:10px 12px}
+  .dash-booking-tools{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+  .event-management form{flex-direction:column;align-items:stretch}
+  .event-management input,.event-management select,.event-management button{width:100%;min-width:0}
+  .ref-footer{grid-template-columns:1fr!important;gap:24px;padding:36px 5vw 24px}
+  .ref-footer-bottom{flex-direction:column;align-items:flex-start;gap:8px}
+  input,select,textarea{font-size:16px!important}
+}
+
+@media(max-width:520px){
+  .booking-form{padding:22px 16px}
+  .booking-form h2{font-size:24px}
+  .form-row{grid-template-columns:1fr!important}
+  .customer-details-grid{grid-template-columns:1fr!important}
+  .dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-cards{grid-template-columns:1fr}
+  .heat-grid{grid-template-columns:repeat(10,minmax(0,1fr));font-size:10px}
+}
