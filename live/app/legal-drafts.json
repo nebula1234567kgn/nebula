@@ -1,0 +1,74 @@
+{
+  "privacy": [
+    {
+      "heading": "1. Introduction & Service Model",
+      "body": "Welcome to Kerala Lottery (\"we\", \"our\", or \"us\"). We provide an authorized paper lottery ticket purchasing facilitator and ticket status tracking platform for genuine Kerala State Lotteries, organized under the framework of the Directorate of Kerala State Lotteries (Government of Kerala).\n\nWe prioritize the confidentiality, privacy, and integrity of all customer information. This Privacy Policy details how we collect, process, maintain, and safeguard your details when you purchase tickets, verify draw results, check ticket certificates, or interact with our portal.\n\n Genuine Paper Lotteries Only: We facilitate the physical procurement, scanning, and safekeeping of official paper lottery tickets printed by the Kerala State Government. We do not operate any private online gambling or virtual wagering games."
+    },
+    {
+      "heading": "2. Information We Collect",
+      "body": "To facilitate ticket procurement, issue digital certificates of purchase, verify ownership against official draw results, and assist in prize disbursements, we collect the following customer details:\n\nCustomer Contact Details: Full Name, Mobile Phone Number, Email Address, and Postal Address (City, State, and PIN Code) provided during the checkout or inquiry process.\nOrder & Allocation Information: Lottery Scheme name, draw date, ticket serial numbers, variation/package chosen, and batch reference identifiers.\nIdentification for Prize Claims: Government-issued identity proofs (such as PAN Card, Aadhaar Card, or Bank Account details) solely required when processing statutory prize claims exceeding legal thresholds as mandated by the Directorate of Kerala State Lotteries.\nTechnical & Log Data: Internet Protocol (IP) address, browser type, device identifiers, and page visit timestamps collected automatically for fraud prevention and system security."
+    },
+    {
+      "heading": "3. Payment & Financial Security",
+      "body": "When completing ticket bookings through our website, we offer verified payment channels including Direct UPI (`Pay via UPI`), UPI QR Code, Bank IMPS/NEFT, and secure Payment Gateways (such as Razorpay).\n\n No Card or PIN Storage: We never request, access, or store your UPI MPIN, ATM PINs, bank passwords, or debit/credit card CVV codes. All payments are completed within your authorized banking/UPI app or via PCI-DSS compliant payment gateways.\nFor direct manual payments, we store your submitted proof of payment (screenshot and/or 12-digit UTR number) exclusively to reconcile your transaction with your allocated lottery ticket batch before final draw participation."
+    },
+    {
+      "heading": "4. Ticket Ownership & Physical Custody",
+      "body": "Every ticket purchased on our website is an actual, physical paper ticket issued by the Government of Kerala.\n\nSole Legal Ownership: The customer whose registered name and mobile number appear on the purchase record is the sole beneficial owner of the allocated ticket numbers.\nDigital Scanned Proof: Scanned digital copies and watermarked purchase certificates are uploaded to your customer account under Check Ticket Status.\nPhysical Storage in Insured Lockers: Physical paper tickets are safeguarded in climate-controlled, secure vaults until the official draw at 3:00 PM on the scheduled draw date.\nOriginal Ticket Handover: For major prize-winning tickets requiring physical presentation to the Kerala State Lotteries Directorate or nationalized banks, the original physical ticket is safely delivered or handed over to the verified winner."
+    },
+    {
+      "heading": "5. How We Use Your Information",
+      "body": "Your personal information is used strictly for legitimate business and customer service purposes:\n\nTo allocate and register physical Kerala Lottery tickets under your name.\nTo generate your purchase invoice, verification QR code, and ticket certificate.\nTo send transactional updates, draw schedules, and winning notifications via WhatsApp, SMS, or Phone.\nTo facilitate verification and claims assistance according to Kerala Government statutory rules.\nTo detect and prevent fraudulent transactions, duplicate entries, or unauthorized access."
+    },
+    {
+      "heading": "6. Tracking Technologies, Meta Pixel & CAPI",
+      "body": "To analyze website performance and ensure marketing accuracy, our site may utilize Meta (Facebook) Pixel and server-side Conversions API (CAPI).\n\nServer-Side Event Protection: When tracking purchase completions, customer data (such as phone numbers or email addresses) is securely hashed using irreversible SHA-256 encryption before transmission to Meta's Graph API, in full adherence to privacy standards.\nNo Sale of Data: We do not sell, rent, or lease your personal identifiers to any third-party data brokers or marketing agencies.\nCookie Preferences: You can manage or disable cookies at any time through your browser settings without affecting your ability to view lottery results or check ticket status."
+    },
+    {
+      "heading": "7. Data Sharing & Your Legal Rights",
+      "body": "We maintain strict confidentiality. Your details are disclosed only in the following exceptional situations:\n\nOfficial Lottery Authorities & Banks: When processing prize claims where statutory regulations require submission of the claimant's identity.\nLegal Compliance: When compelled by law, court order, or authorized government authorities.\nYour Rights: You have the right to request a copy of your booking history, update your contact information, or request the archiving of your account records by contacting our customer care department."
+    },
+    {
+      "heading": "8. Contact & Support Inquiries",
+      "body": "For questions regarding this Privacy Policy, your ticket records, or data protection practices, please reach out to us:\n\nKerala Lottery\n\n Kerala Lottery Center, Thiruvananthapuram, Kerala - 695001\n\n 8969526224\n\n info@keralalucky.com\n\n WhatsApp Helpline: 8969526224"
+    }
+  ],
+  "terms": [
+    {
+      "heading": "1. Age Restriction & User Eligibility",
+      "body": "18+ STRICTLY MANDATORY\n\nParticipation in any lottery scheme through Kerala Lottery is strictly restricted to individuals who are at least 18 years of age at the time of purchase.\n\nBy using this website, submitting an order, or transferring payment, you legally affirm and certify that you are 18 years of age or older.\nMinors are strictly prohibited from purchasing or claiming prize money from any Kerala State Lottery tickets.\nTerritorial Compliance: Users are solely responsible for ensuring that purchasing and owning Kerala State paper lottery tickets complies with the local statutes, regulations, and bylaws of their respective state or territory of residence."
+    },
+    {
+      "heading": "2. Nature of Our Service & Role",
+      "body": "We act strictly as an authorized sales agent and purchasing facilitator for genuine physical paper lottery tickets printed and issued by the Government of Kerala (Directorate of Kerala State Lotteries).\n\n What We Do: We purchase authentic paper lottery tickets from licensed Kerala lottery sub-offices, assign ticket serial numbers to your order, upload digital scanned proofs, safely store physical tickets in our lockers, and assist in legal prize redemptions.\n What We Do NOT Do: We do not operate any private lottery, online casino, virtual gambling, or betting platform. All lottery schemes, prize structures, draw rules, and payouts are exclusively organized and determined by the Government of Kerala."
+    },
+    {
+      "heading": "3. Order Placement & Payment Verification",
+      "body": "Customers may select tickets across available weekly and bumper schemes (such as Karunya, Win-Win, Sthree Sakthi, Nirmal, Fifty-Fifty, Akshaya, Karunya Plus, and Seasonal Bumpers).\n\nPayment Options: Orders may be paid via Direct UPI (`Pay via UPI`), UPI QR Code scan, Netbanking/Bank Transfer, or Online Payment Gateway.\nOrder Confirmation: An order is deemed formally confirmed only after our accounts department verifies receipt of funds and marks the transaction as Completed in the system.\nPayment Proof Requirement: For manual UPI and bank transfers, uploading an authentic screenshot of the payment receipt is mandatory. Orders with fraudulent, manipulated, or duplicate screenshots will be immediately cancelled and reported."
+    },
+    {
+      "heading": "4. Physical Custody & Digital Scanned Proofs",
+      "body": "Upon verified payment confirmation:\n\nSpecific physical ticket serial numbers are assigned exclusively to your customer profile (registered name and phone number).\nHigh-resolution scanned copies of your assigned tickets and a digital Certificate of Booking are made accessible through your Check Ticket Status portal.\nThe physical paper ticket is safely preserved in our secured, insured vault until the draw takes place."
+    },
+    {
+      "heading": "5. Draws & Official Results",
+      "body": "All lottery draws are conducted publicly by the Directorate of Kerala State Lotteries at Gorky Bhavan, near Gandhibhavan, Thiruvananthapuram, Kerala, starting at 3:00 PM on the scheduled draw date.\n\nWhile we make every reasonable effort to display real-time live results accurately, official results published in the Kerala Government Gazette by the Directorate of State Lotteries shall always prevail as the final, indisputable authority."
+    },
+    {
+      "heading": "6. Prize Claims, Taxation & Payout Process",
+      "body": "Prize claims must adhere strictly to statutory Kerala Government Lottery regulations:\n\nPrizes up to ₹1,00,000: Can be collected directly through our authorized retail and agency network. We process verified claims and credit the payout directly to your bank account or UPI after verifying your identity.\nPrizes exceeding ₹1,00,000: Must be claimed directly from the Director of Kerala State Lotteries or designated nationalized/scheduled banks in Kerala.\nWe assist winners in complete documentation: hand-over of the original paper ticket signed by the winner on the reverse, prize claim application form, attested passport photographs, PAN Card, and Aadhaar Card.\nThe original physical ticket will be handed over in person or via insured delivery to the verified winner.\nTax Deduction at Source (TDS): As per Section 194B of the Income Tax Act, 1961, any lottery prize exceeding ₹10,000 is subject to 30% TDS (plus applicable surcharges/cess), deducted at source by the Government of Kerala.\nClaim Timeline: Prize-winning tickets must be surrendered to the authorities within 30 days from the date of the draw, as mandated by the Kerala State Lottery Rules."
+    },
+    {
+      "heading": "7. Cancellation & Non-Refund Policy",
+      "body": "Strict No-Cancellation Rule: Once an order is confirmed and official physical lottery tickets have been allocated, serial-numbered, and assigned to your name, the booking cannot be cancelled, changed, or refunded under any circumstances.\nThis policy is required because official paper lottery tickets are serial-numbered state instruments purchased from the government and cannot be re-sold or returned once drawn or assigned."
+    },
+    {
+      "heading": "8. Play Responsibly & Financial Risk Notice",
+      "body": "Lottery participation involves financial risk and the potential for financial loss. Lottery games should be treated strictly as entertainment and recreation, never as an investment or income generation mechanism.\n\nNever spend money that is needed for essential household, medical, or living expenses.\nSet strict budgets and never chase losses.\nIf you or someone you know feels their gaming habits are becoming problematic, seek professional guidance immediately."
+    },
+    {
+      "heading": "9. Governing Law & Jurisdiction",
+      "body": "These Terms and Conditions shall be governed by and construed in accordance with the laws of India and the rules framed under the Lotteries (Regulation) Act, 1998.\n\nAny legal claim, dispute, or proceeding arising out of or related to our services or these Terms shall be subject to the exclusive jurisdiction of the competent courts in the State of Kerala, India.\n\nBy using Kerala Lottery, you acknowledge that you have read, understood, and agreed to be bound by these Terms and Conditions."
+    }
+  ]
+}

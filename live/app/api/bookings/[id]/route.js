@@ -1,0 +1,30 @@
+import {auth} from '../../../../lib/auth';
+import {db,identity} from '../../../../lib/db';
+export async function POST(request,{params}) {
+ let client;
+ try {
+  const me=await identity(auth); if(!me) return Response.json({error:'Sign in required'},{status:401});
+  if(!['admin','superadmin'].includes(me.role)) return Response.json({error:'Access denied'},{status:403});
+  const {id}=await params;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return Response.json({error:'Invalid booking ID'},{status:400});
+  const {action,reference}=await request.json();
+  if(!['paid','printed','distributed','redeemed','cancel'].includes(action)) return Response.json({error:'Invalid action'},{status:400});
+  if(action==='paid' && (typeof reference!=='string' || reference.trim().length<1 || reference.trim().length>150)) return Response.json({error:'Enter an offline payment reference or receipt note.'},{status:400});
+  await db().query('SELECT expire_unpaid_reservations()');
+  client=await db().connect(); await client.query('BEGIN');
+  const {rows}=await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE',[id]); const b=rows[0];
+  if(!b){await client.query('ROLLBACK');return Response.json({error:'Booking not found'},{status:404});}
+  if(!['paid','cancel'].includes(action) && b.payment_status !== 'paid'){await client.query('ROLLBACK');return Response.json({error:'Confirm payment first'},{status:409});}
+  if(action === 'paid' && b.payment_status !== 'pending' || action === 'redeemed' && b.redeemed_at){await client.query('ROLLBACK');return Response.json({error:'Action already completed or unavailable'},{status:409});}
+  if(action==='cancel' && b.payment_status !== 'pending'){await client.query('ROLLBACK');return Response.json({error:'Only pending bookings can be cancelled'},{status:409});}
+  if(action==='paid' && !b.receipt_data){const deadline=await client.query("SELECT reserved_until > clock_timestamp() AS valid FROM tickets WHERE id=$1 AND status='reserved'",[b.ticket_id]);if(!deadline.rows[0]?.valid){await client.query('ROLLBACK');return Response.json({error:'Reservation expired. Review any late payment with support.'},{status:409});}}
+  if(action==='cancel') { await client.query("UPDATE bookings SET payment_status='cancelled' WHERE id=$1",[id]); await client.query("UPDATE tickets SET status='available', reserved_until=NULL WHERE id=$1",[b.ticket_id]); }
+  else if(action==='paid') {
+   await client.query("INSERT INTO payment_records(booking_id,amount_paise,method,reference,confirmed_by) VALUES($1,$2,'offline',$3,$4)",[id,b.amount_paise,reference.trim(),me.user.id]);
+   await client.query("UPDATE bookings SET payment_status='paid', coupon_code=COALESCE(coupon_code, encode(gen_random_bytes(12),'hex')) WHERE id=$1",[id]);
+   await client.query("UPDATE tickets SET status='sold', reserved_until=NULL WHERE id=$1",[b.ticket_id]);
+  }
+  else { const field={printed:'printed_at',distributed:'distributed_at',redeemed:'redeemed_at'}[action]; await client.query(`UPDATE bookings SET ${field}=COALESCE(${field},now()) WHERE id=$1`,[id]); }
+  await client.query('INSERT INTO audit_log(actor_id,booking_id,action) VALUES ($1,$2,$3)',[me.user.id,id,action]); await client.query('COMMIT'); return Response.json({ok:true});
+ } catch(e){ if(client) await client.query('ROLLBACK'); console.error('Booking update failed',e); return Response.json({error:'Unable to update booking'},{status:500}); } finally {client?.release();}
+}

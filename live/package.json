@@ -1,0 +1,34 @@
+{
+  "name": "live",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "check:neon": "node scripts/check-neon.mjs",
+    "test:checkout": "node --experimental-vm-modules scripts/test-checkout.mjs",
+    "test:expiry": "node --experimental-vm-modules scripts/test-expiry.mjs",
+    "worker:expiry": "node scripts/expiry-worker.mjs",
+    "test:worker": "node scripts/test-expiry-worker.mjs",
+    "test:flow": "node --experimental-vm-modules scripts/test-flow.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@neon/auth": "0.9.0",
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}
