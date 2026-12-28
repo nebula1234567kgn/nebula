@@ -9,7 +9,7 @@ export async function GET(request, { params }) {
     const { id } = await params;
     if (!uuidRe.test(id)) return Response.json({ error: 'Result not found.' }, { status: 404 });
     const { rows } = await db().query(
-      `SELECT id, title, draw_date, winning_number, details, prize_label, published_at
+      `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_at
        FROM draw_results WHERE id::text = $1 AND is_published = true`,
       [id]
     );
