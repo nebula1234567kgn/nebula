@@ -4,16 +4,18 @@ export async function POST(request,{params}) {
  let client;
  try {
   const me=await identity(auth); if(!me) return Response.json({error:'Sign in required'},{status:401});
-  if(!['admin','superadmin'].includes(me.role)) return Response.json({error:'Access denied'},{status:403});
+  const isStaff=['admin','superadmin'].includes(me.role);
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return Response.json({error:'Invalid booking ID'},{status:400});
   const {action,reference}=await request.json();
   if(!['paid','printed','distributed','redeemed','cancel'].includes(action)) return Response.json({error:'Invalid action'},{status:400});
+  if(!isStaff && action!=='cancel') return Response.json({error:'Access denied'},{status:403});
   if(action==='paid' && (typeof reference!=='string' || reference.trim().length<1 || reference.trim().length>150)) return Response.json({error:'Enter an offline payment reference or receipt note.'},{status:400});
   await db().query('SELECT expire_unpaid_reservations()');
   client=await db().connect(); await client.query('BEGIN');
   const {rows}=await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE',[id]); const b=rows[0];
   if(!b){await client.query('ROLLBACK');return Response.json({error:'Booking not found'},{status:404});}
+  if(!isStaff && b.user_id!==me.user.id){await client.query('ROLLBACK');return Response.json({error:'Access denied'},{status:403});}
   if(!['paid','cancel'].includes(action) && b.payment_status !== 'paid'){await client.query('ROLLBACK');return Response.json({error:'Confirm payment first'},{status:409});}
   if(action === 'paid' && b.payment_status !== 'pending' || action === 'redeemed' && b.redeemed_at){await client.query('ROLLBACK');return Response.json({error:'Action already completed or unavailable'},{status:409});}
   if(action==='cancel' && b.payment_status !== 'pending'){await client.query('ROLLBACK');return Response.json({error:'Only pending bookings can be cancelled'},{status:409});}
