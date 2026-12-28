@@ -153,3 +153,32 @@ html,body{overflow-x:clip;max-width:100%}
   .dash-cards{grid-template-columns:1fr}
   .heat-grid{grid-template-columns:repeat(10,minmax(0,1fr));font-size:10px}
 }
+
+
+/* Extra mobile optimization for countdown, admin checklists, file inputs, and small screens */
+@media(max-width:768px){
+  .dash-box{padding:16px}
+  .dash-auth{max-width:100%;width:100%}
+  .dash-nav{gap:8px}
+  .dash-nav a,.dash-nav button{flex:1 1 calc(50% - 8px);justify-content:center;text-align:center;min-height:42px;display:inline-flex;align-items:center}
+  .event-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px}
+  .event-item span{min-width:0;overflow-wrap:anywhere;flex:1 1 200px}
+  .jackpot-bottom{flex-wrap:wrap;gap:12px;align-items:center}
+  .jackpot-countdown{flex-wrap:wrap;gap:6px}
+  .demo-draw table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .dash-ticket,.customer-record,.support-message,.customer-history-booking{min-width:0;overflow-wrap:anywhere}
+  input[type="file"]{max-width:100%;width:100%;font-size:14px!important}
+  .result-print-page,.ticket-print-page{padding-inline:4vw}
+  .printable-result dl{grid-template-columns:1fr}
+}
+
+@media(max-width:480px){
+  .brand span{font-size:13px}
+  .brand span small{font-size:8px}
+  .nav-actions{width:100%;display:flex;gap:8px}
+  .nav-actions a{flex:1;text-align:center;justify-content:center;padding:10px 8px;font-size:11px}
+  .dash-stats strong{font-size:20px;word-break:break-word}
+  .booking-total>div{flex-direction:column;align-items:stretch;text-align:center}
+  .booking-continue{width:100%}
+  .jackpot-countdown span{min-width:46px;padding:6px 4px}
+}
