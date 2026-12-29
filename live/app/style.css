@@ -298,3 +298,17 @@ body:has(.booking-total) .whatsapp-float{bottom:92px}
   .daily-timer-grid{gap:6px}
   .daily-timer-box{padding:10px 4px}
 }
+
+
+@media print{
+  dialog:has(#booking-ticket-confirmation),
+  #booking-ticket-confirmation,
+  #booking-ticket-confirmation *{
+    visibility:visible!important;
+  }
+  .luxury-ticket-card{
+    break-inside:avoid;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+}

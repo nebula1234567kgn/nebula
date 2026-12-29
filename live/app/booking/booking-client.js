@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { downloadTicketPng } from '../../lib/download-ticket';
 
 const draftKey = 'lottery-booking-draft';
 
@@ -659,24 +660,46 @@ export default function BookingClient() {
             <p className="dash-success" role="status" style={{ margin: '8px 0 14px' }}>
               Payment submitted · awaiting staff verification. You can check your result anytime with your mobile number — no login needed.
             </p>
-            <div style={{ border: '2px dashed #075239', borderRadius: '14px', padding: '16px', background: '#f8fbf9', marginBottom: '14px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #d5e2da', paddingBottom: '10px', marginBottom: '10px' }}>
-                <strong style={{ color: '#075239', letterSpacing: '.06em' }}>✦ KERALA LOTTERY</strong>
-                <span className="dash-badge">PAYMENT SUBMITTED</span>
+            <div className="luxury-ticket-card" style={{ border: '2px solid #e2bd47', borderRadius: '16px', padding: '18px', background: 'linear-gradient(135deg,#053927 0%,#0a5a3d 55%,#083324 100%)', color: '#fff', marginBottom: '14px', boxShadow: '0 12px 28px rgba(5,57,39,.28)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid rgba(226,189,71,.45)', paddingBottom: '10px', marginBottom: '12px' }}>
+                <strong style={{ color: '#f5d76e', letterSpacing: '.06em', fontFamily: 'Georgia, serif', fontSize: '1.05rem' }}>✦ KERALA LOTTERY</strong>
+                <span style={{ padding: '4px 12px', borderRadius: '999px', border: '1px solid #e2bd47', background: 'rgba(226,189,71,.2)', color: '#f5e49b', fontSize: '10px', fontWeight: 700, letterSpacing: '.08em' }}>PAYMENT SUBMITTED</span>
               </div>
-              <p className="checkout-codes" style={{ fontSize: '1.15rem', margin: '6px 0' }}>
-                {reservedBookings.map(b => b.code).join(' · ')}
-              </p>
-              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px 12px', fontSize: '13px', margin: '10px 0 0' }}>
-                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>NAME</dt><dd style={{ margin: 0, fontWeight: 700 }}>{submittedDetails?.name}</dd></div>
-                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>MOBILE</dt><dd style={{ margin: 0, fontWeight: 700 }}>{submittedDetails?.mobile}</dd></div>
-                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>LOCATION</dt><dd style={{ margin: 0 }}>{submittedDetails?.city}, {submittedDetails?.state} - {submittedDetails?.pincode}</dd></div>
-                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>AMOUNT</dt><dd style={{ margin: 0, fontWeight: 700 }}>₹{upiAmount}</dd></div>
-                {transactionId && <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>UTR / REF</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{transactionId}</dd></div>}
+              <div style={{ background: 'rgba(255,255,255,.08)', border: '1px dashed rgba(226,189,71,.5)', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px' }}>
+                <small style={{ display: 'block', fontSize: '10px', color: '#f0c950', fontWeight: 700, letterSpacing: '.1em' }}>TICKET NUMBER(S)</small>
+                <p style={{ fontSize: '1.25rem', margin: '4px 0', fontFamily: '"Courier New", monospace', fontWeight: 800, color: '#fff', overflowWrap: 'anywhere' }}>
+                  {reservedBookings.map(b => b.code).join(' · ')}
+                </p>
+                <small style={{ color: 'rgba(255,255,255,.85)', fontWeight: 600 }}>{reservedBookings[0]?.event_name || current?.name || 'Kerala Lottery'}</small>
+              </div>
+              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '10px 12px', fontSize: '13px', margin: 0 }}>
+                <div><dt style={{ fontSize: '10px', color: '#f0c950', fontWeight: 700 }}>NAME</dt><dd style={{ margin: 0, fontWeight: 700 }}>{submittedDetails?.name}</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#f0c950', fontWeight: 700 }}>MOBILE</dt><dd style={{ margin: 0, fontWeight: 700 }}>{submittedDetails?.mobile}</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#f0c950', fontWeight: 700 }}>AMOUNT</dt><dd style={{ margin: 0, fontWeight: 700 }}>₹{upiAmount}</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#f0c950', fontWeight: 700 }}>DRAW TIME</dt><dd style={{ margin: 0 }}>Daily 2:00 PM IST</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#f0c950', fontWeight: 700 }}>LOCATION</dt><dd style={{ margin: 0 }}>{submittedDetails?.city}, {submittedDetails?.state} - {submittedDetails?.pincode}</dd></div>
+                {transactionId && <div><dt style={{ fontSize: '10px', color: '#f0c950', fontWeight: 700 }}>UTR / REF</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{transactionId}</dd></div>}
               </dl>
             </div>
-            <button type="button" className="button checkout-primary" onClick={() => window.print()}>
-              Print / Save ticket
+            <button
+              type="button"
+              className="button checkout-primary"
+              onClick={() => downloadTicketPng({
+                codes: reservedBookings.map(b => b.code),
+                collectionName: reservedBookings[0]?.event_name || current?.name || 'Kerala Lottery',
+                name: submittedDetails?.name || '',
+                mobile: submittedDetails?.mobile || '',
+                location: `${submittedDetails?.city || ''}, ${submittedDetails?.state || ''} - ${submittedDetails?.pincode || ''}`.trim(),
+                amount: upiAmount,
+                reference: transactionId,
+                status: transactionId ? 'PAYMENT SUBMITTED' : 'RESERVED',
+                bookingId: reservedBookings[0]?.id || '',
+              })}
+            >
+              ↓ Download Ticket (PNG)
+            </button>
+            <button type="button" className="checkout-back" onClick={() => window.print()}>
+              Print / Save PDF
             </button>
             <a className="button button-dark" href="/results" style={{ width: '100%', textAlign: 'center', marginTop: '8px', display: 'inline-block' }}>
               Check result with mobile number →
