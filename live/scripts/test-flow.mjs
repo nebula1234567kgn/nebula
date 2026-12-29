@@ -3,6 +3,7 @@ import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {createHmac,timingSafeEqual} from 'node:crypto';
 import QRCode from 'qrcode';
 import * as jsxRuntime from 'react/jsx-runtime';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -16,7 +17,7 @@ const connection={query:(...args)=>database.query(...args),release(){}};
 const pool={query:(...args)=>database.query(...args),connect:async()=>connection};
 let current={user:{id:'test-user',name:'Test User',email:'test@example.com'},role:'student'};
 const context=vm.createContext({Request,Response,URL,Buffer,console,process:{env:{PAYMENT_UPI_ID:'test@upi',PAYMENT_UPI_QR_URL:'https://example.com/qr.png'}}});
-async function load(path){const mod=new vm.SourceTextModule(await readFile(path,'utf8'),{context});await mod.link(async spec=>{if(spec.includes('/auth'))return new vm.SyntheticModule(['auth'],function(){this.setExport('auth',{})},{context});if(spec.includes('/db'))return new vm.SyntheticModule(['db','identity'],function(){this.setExport('db',()=>pool);this.setExport('identity',async()=>current)},{context});if(spec==='qrcode')return new vm.SyntheticModule(['default'],function(){this.setExport('default',QRCode)},{context});throw Error(spec)});await mod.evaluate();return mod.namespace}
+async function load(path){const mod=new vm.SourceTextModule(await readFile(path,'utf8'),{context});await mod.link(async spec=>{if(spec.includes('/auth'))return new vm.SyntheticModule(['auth'],function(){this.setExport('auth',{})},{context});if(spec.includes('/db'))return new vm.SyntheticModule(['db','identity'],function(){this.setExport('db',()=>pool);this.setExport('identity',async()=>current)},{context});if(spec==='node:crypto')return new vm.SyntheticModule(['createHmac','timingSafeEqual'],function(){this.setExport('createHmac',createHmac);this.setExport('timingSafeEqual',timingSafeEqual)},{context});if(spec==='qrcode')return new vm.SyntheticModule(['default'],function(){this.setExport('default',QRCode)},{context});throw Error(spec)});await mod.evaluate();return mod.namespace}
 const book=await load('app/api/bookings/route.js'),upload=await load('app/api/payment-receipts/route.js'),action=await load('app/api/bookings/[id]/route.js'),dashboard=await load('app/api/dashboard/route.js'),qr=await load('app/api/bookings/[id]/qr/route.js'),receipt=await load('app/api/bookings/[id]/receipt/route.js'),roles=await load('app/api/roles/route.js'),customers=await load('app/api/customers/route.js'),history=await load('app/api/customer-bookings/route.js');
 current=null;assert.equal((await customers.GET(new Request('http://localhost/api/customers'))).status,401);assert.equal((await history.GET(new Request('http://localhost/api/customer-bookings?userId=test-user'))).status,401);current={user:{id:'test-user',name:'Test User',email:'test@example.com'},role:'student'};
 const post=body=>new Request('http://localhost/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

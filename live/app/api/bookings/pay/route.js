@@ -1,9 +1,18 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { auth } from '../../../../lib/auth';
 import { db, identity } from '../../../../lib/db';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store' };
 const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function verifyGuestToken(userId, bookingIds, token) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/i.test(token)) return false;
+  const secret = process.env.NEON_AUTH_COOKIE_SECRET || process.env.RESERVATION_CRON_SECRET || process.env.DATABASE_URL || '';
+  const expected = Buffer.from(createHmac('sha256', secret).update(`${userId}:${[...bookingIds].sort().join(',')}`).digest('hex'));
+  const actual = Buffer.from(token.toLowerCase());
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 const maxReceiptBytes = 2 * 1024 * 1024;
 
@@ -23,12 +32,12 @@ function matchesMagicBytes(buf, mime) {
 export async function POST(request) {
   let client;
   try {
-    const me = await identity(auth);
-    if (!me) return json({ error: 'Sign in required.' }, 401);
+    const me = await identity(auth).catch(() => null);
 
     const contentType = request.headers.get('content-type') || '';
     let bookingIds = [];
     let transactionId = '';
+    let guestToken = '';
     let receiptBuffer = null;
     let receiptType = null;
 
@@ -41,6 +50,7 @@ export async function POST(request) {
         bookingIds = [];
       }
       transactionId = typeof form.get('transactionId') === 'string' ? form.get('transactionId').trim() : '';
+      guestToken = typeof form.get('guestToken') === 'string' ? form.get('guestToken').trim() : '';
       const file = form.get('receipt');
       if (!file || typeof file !== 'object' || !('size' in file) || file.size <= 0) {
         return json({ error: 'Please upload your payment screenshot for verification.' }, 400);
@@ -60,6 +70,7 @@ export async function POST(request) {
       const body = await request.json().catch(() => null);
       bookingIds = Array.isArray(body?.bookingIds) ? body.bookingIds : [];
       transactionId = typeof body?.transactionId === 'string' ? body.transactionId.trim() : '';
+      guestToken = typeof body?.guestToken === 'string' ? body.guestToken.trim() : '';
     }
 
     if (
@@ -87,9 +98,18 @@ export async function POST(request) {
       [bookingIds]
     );
 
-    if (bookings.length !== bookingIds.length || bookings.some(b => b.user_id !== me.user.id)) {
+    if (bookings.length !== bookingIds.length) {
       await client.query('ROLLBACK');
-      return json({ error: 'One or more bookings could not be found for your account.' }, 404);
+      return json({ error: 'One or more bookings could not be found.' }, 404);
+    }
+
+    const ownerId = bookings[0].user_id;
+    const sameOwner = bookings.every(b => b.user_id === ownerId);
+    const authorizedAsUser = me && sameOwner && ownerId === me.user.id;
+    const authorizedAsGuest = !me && sameOwner && ownerId.startsWith('guest:') && verifyGuestToken(ownerId, bookingIds, guestToken);
+    if (!authorizedAsUser && !authorizedAsGuest) {
+      await client.query('ROLLBACK');
+      return json({ error: 'Sign in required or invalid booking token.' }, me ? 403 : 401);
     }
 
     if (bookings.some(b => b.payment_status !== 'pending')) {
@@ -108,7 +128,7 @@ export async function POST(request) {
       );
       await client.query(
         `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'payment_submitted')`,
-        [me.user.id, b.id]
+        [ownerId, b.id]
       );
     }
 

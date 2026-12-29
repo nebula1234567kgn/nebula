@@ -1,8 +1,14 @@
+import { createHmac } from 'node:crypto';
 import { auth } from '../../../lib/auth';
 import { db, identity } from '../../../lib/db';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store' };
 const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
+
+function signGuestToken(userId, bookingIds) {
+  const secret = process.env.NEON_AUTH_COOKIE_SECRET || process.env.RESERVATION_CRON_SECRET || process.env.DATABASE_URL || '';
+  return createHmac('sha256', secret).update(`${userId}:${[...bookingIds].sort().join(',')}`).digest('hex');
+}
 
 export async function GET() {
   try {
@@ -18,8 +24,7 @@ export async function GET() {
 export async function POST(request) {
   let client;
   try {
-    const me = await identity(auth);
-    if (!me) return json({ error: 'Sign in to reserve tickets.' }, 401);
+    const me = await identity(auth).catch(() => null);
 
     const body = await request.json().catch(() => null);
     const rawCodes = body?.codes;
@@ -34,24 +39,26 @@ export async function POST(request) {
     const field = key => (typeof body?.details?.[key] === 'string' ? body.details[key].trim() : '');
     const name = field('name');
     const mobile = field('mobile');
-    const pincode = field('pincode') || null;
-    const state = field('state') || null;
-    const city = field('city') || null;
+    const pincode = field('pincode');
+    const state = field('state');
+    const city = field('city');
     const ageDeclared = body?.details?.ageDeclared === true;
 
     if (
       name.length < 2 || name.length > 100 ||
-      !me.user.email ||
       !/^[0-9]{10}$/.test(mobile) ||
-      (pincode && !/^[0-9]{6}$/.test(pincode)) ||
-      (state && (state.length < 2 || state.length > 80)) ||
-      (city && (city.length < 2 || city.length > 80))
+      !/^[0-9]{6}$/.test(pincode) ||
+      state.length < 2 || state.length > 80 ||
+      city.length < 2 || city.length > 80
     ) {
-      return json({ error: 'Enter your full name and a valid 10-digit mobile number.' }, 400);
+      return json({ error: 'Enter your full name, 10-digit mobile number, city, state, and 6-digit pincode.' }, 400);
     }
     if (!ageDeclared) {
       return json({ error: 'You must confirm that you are 18 years or older to book tickets.' }, 400);
     }
+
+    const bookingUserId = me?.user?.id || `guest:${mobile}`;
+    const bookingEmail = me?.user?.email || '';
 
     await db().query('SELECT expire_unpaid_reservations()');
     client = await db().connect();
@@ -97,17 +104,18 @@ export async function POST(request) {
         `INSERT INTO bookings (ticket_id, user_id, student_name, college, phone, email, amount_paise, payment_status, pincode, state, city)
          VALUES ($1, $2, $3, '', $4, $5, $6, 'pending', $7, $8, $9)
          RETURNING id, created_at`,
-        [t.id, me.user.id, name, mobile, me.user.email, t.price_paise, pincode, state, city]
+        [t.id, bookingUserId, name, mobile, bookingEmail, t.price_paise, pincode, state, city]
       );
       await client.query(
         `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'booked_age_declared')`,
-        [me.user.id, booking.id]
+        [bookingUserId, booking.id]
       );
       created.push({ id: booking.id, code: t.code, event_name: t.event_name, amount_paise: t.price_paise });
     }
 
     await client.query('COMMIT');
-    return json({ ok: true, codes: created.map(b => b.code), bookings: created }, 201);
+    const guestToken = me ? undefined : signGuestToken(bookingUserId, created.map(b => b.id));
+    return json({ ok: true, codes: created.map(b => b.code), bookings: created, ...(guestToken ? { guestToken } : {}) }, 201);
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     if (error?.code === '23505') {

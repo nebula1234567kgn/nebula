@@ -1,5 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
+import { createHmac } from 'node:crypto';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const db = new PGlite();
@@ -19,7 +20,7 @@ const fakePool={query:(...args)=>db.query(...args),connect:async()=>client};
 const context=vm.createContext({Request,Response,URL,Buffer,console,process:{env:{NODE_ENV:'production',PAYMENT_UPI_ID:'test@upi',PAYMENT_UPI_QR_URL:'https://example.com/qr.png'}}});
 async function route(path, role='student') {
  const mod=new vm.SourceTextModule(await readFile(path,'utf8'),{context});
- await mod.link(async specifier=>specifier.includes('/demo-inventory')?new vm.SyntheticModule(['demoTickets','demoCollections'],function(){this.setExport('demoTickets',[]);this.setExport('demoCollections',[])},{context}):specifier.includes('/auth')?new vm.SyntheticModule(['auth'],function(){this.setExport('auth',{})},{context}):new vm.SyntheticModule(['db','identity'],function(){this.setExport('db',()=>fakePool);this.setExport('identity',async()=>({user:{id:'user-1',email:'test@example.com'},role}))},{context}));
+ await mod.link(async specifier=>specifier==='node:crypto'?new vm.SyntheticModule(['createHmac'],function(){this.setExport('createHmac',createHmac)},{context}):specifier.includes('/demo-inventory')?new vm.SyntheticModule(['demoTickets','demoCollections'],function(){this.setExport('demoTickets',[]);this.setExport('demoCollections',[])},{context}):specifier.includes('/auth')?new vm.SyntheticModule(['auth'],function(){this.setExport('auth',{})},{context}):new vm.SyntheticModule(['db','identity'],function(){this.setExport('db',()=>fakePool);this.setExport('identity',async()=>({user:{id:'user-1',email:'test@example.com'},role}))},{context}));
  await mod.evaluate();return mod.namespace;
 }
 const book=await route('app/api/bookings/route.js'), upload=await route('app/api/payment-receipts/route.js'), verify=await route('app/api/verify/route.js','admin'), collections=await route('app/api/collections/route.js');

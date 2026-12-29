@@ -36,6 +36,8 @@ export default function BookingClient() {
   const [formError, setFormError] = useState('');
   const [checkoutStep, setCheckoutStep] = useState('details');
   const [reservedBookings, setReservedBookings] = useState([]);
+  const [guestToken, setGuestToken] = useState('');
+  const [submittedDetails, setSubmittedDetails] = useState(null);
   const [transactionId, setTransactionId] = useState('');
   const [receiptFile, setReceiptFile] = useState(null);
   const [receiptPreview, setReceiptPreview] = useState('');
@@ -137,19 +139,12 @@ export default function BookingClient() {
       return;
     }
     setConfirmed(false);
-    if (account === null) {
-      setSignIn(true);
-      setMessage('Sign in to continue with your selected tickets.');
-      return;
-    }
-    if (!account) {
-      setMessage('Your account could not be loaded. Reload the page and try again.');
-      return;
-    }
     setMessage('');
     setFormError('');
     setCheckoutStep('details');
     setReservedBookings([]);
+    setGuestToken('');
+    setSubmittedDetails(null);
     setTransactionId('');
     setReceiptFile(null);
     setReceiptPreview('');
@@ -161,8 +156,11 @@ export default function BookingClient() {
     const form = event.currentTarget;
     const fd = new FormData(form);
     const details = {
-      name: fd.get('name'),
-      mobile: fd.get('mobile'),
+      name: String(fd.get('name') || '').trim(),
+      mobile: String(fd.get('mobile') || '').trim(),
+      city: String(fd.get('city') || '').trim(),
+      state: String(fd.get('state') || '').trim(),
+      pincode: String(fd.get('pincode') || '').trim(),
       ageDeclared: fd.get('ageDeclared') === 'on',
     };
     setBusy(true);
@@ -174,13 +172,6 @@ export default function BookingClient() {
         body: JSON.stringify({ codes: selected, details }),
       });
       const result = await response.json();
-      if (response.status === 401) {
-        setAccount(null);
-        setSignIn(true);
-        setMessage(result.error);
-        detailsDialog.current.close();
-        return;
-      }
       if (!response.ok) throw Error(result.error);
       const reservedSet = new Set(result.codes || selected);
       setAllTickets(curr =>
@@ -190,8 +181,10 @@ export default function BookingClient() {
       writeDraft([]);
       form.reset();
       setReservedBookings(result.bookings || []);
+      setGuestToken(result.guestToken || '');
+      setSubmittedDetails(details);
       setCheckoutStep('payment');
-      setMessage('Tickets reserved for 15 minutes. Complete payment to view your booking in the dashboard.');
+      setMessage('Tickets reserved for 15 minutes. Complete payment to view your ticket.');
     } catch (error) {
       setFormError(error.message);
     } finally {
@@ -208,6 +201,7 @@ export default function BookingClient() {
       const fd = new FormData();
       fd.append('bookingIds', JSON.stringify(reservedBookings.map(b => b.id)));
       fd.append('transactionId', transactionId.trim());
+      if (guestToken) fd.append('guestToken', guestToken);
       if (receiptFile) fd.append('receipt', receiptFile);
 
       const response = await fetch('/api/bookings/pay', {
@@ -216,10 +210,12 @@ export default function BookingClient() {
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || 'Unable to submit payment.');
-      detailsDialog.current.close();
-      window.location.assign('/status#bookings-list');
+      setCheckoutStep('ticket');
+      setConfirmed(true);
+      setMessage('Payment submitted! Your ticket is shown below.');
     } catch (error) {
       setFormError(error.message);
+    } finally {
       setBusy(false);
     }
   }
@@ -473,10 +469,10 @@ export default function BookingClient() {
         }}
       >
         {checkoutStep === 'details' ? (
-          <form className="booking-form" onSubmit={save} key={account?.email}>
-            <p className="checkout-kicker">Step 2 of 3 · Customer details</p>
+          <form className="booking-form" onSubmit={save} key={account?.name || 'guest'}>
+            <p className="checkout-kicker">Step 2 of 4 · Customer details</p>
             <h2 id="booking-details-title">Booking details</h2>
-            <p>Enter your name and mobile number to reserve your selected tickets.</p>
+            <p>Enter your details to reserve your selected tickets — no login required.</p>
             <p className="checkout-codes">{selected.join(' · ')}</p>
             <label className="form-field">
               <span>Full name</span>
@@ -489,19 +485,43 @@ export default function BookingClient() {
                 required
               />
             </label>
-            <label className="form-field">
-              <span>Mobile number</span>
-              <input
-                name="mobile"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                pattern="[0-9]{10}"
-                maxLength={10}
-                placeholder="10-digit mobile number"
-                required
-              />
-            </label>
+            <div className="form-row">
+              <label className="form-field">
+                <span>Phone number</span>
+                <input
+                  name="mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  placeholder="10 digits"
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Pincode</span>
+                <input
+                  name="pincode"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  placeholder="6 digits"
+                  required
+                />
+              </label>
+            </div>
+            <div className="form-row">
+              <label className="form-field">
+                <span>City</span>
+                <input name="city" autoComplete="address-level2" minLength={2} maxLength={80} required />
+              </label>
+              <label className="form-field">
+                <span>State</span>
+                <input name="state" autoComplete="address-level1" minLength={2} maxLength={80} required />
+              </label>
+            </div>
             <label className="form-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.5rem' }}>
               <input type="checkbox" name="ageDeclared" required style={{ width: 'auto' }} />
               <span>I confirm that I am 18 years of age or older.</span>
@@ -523,9 +543,9 @@ export default function BookingClient() {
               Back to numbers
             </button>
           </form>
-        ) : (
+        ) : checkoutStep === 'payment' ? (
           <form className="booking-form" onSubmit={submitPayment}>
-            <p className="checkout-kicker">Step 3 of 3 · Scan QR &amp; upload payment screenshot</p>
+            <p className="checkout-kicker">Step 3 of 4 · Scan QR &amp; upload payment screenshot</p>
             <h2 id="booking-details-title">Scan QR &amp; verify payment</h2>
             <p>Scan the UPI QR code below to pay, then upload your payment screenshot and transaction ID to view your ticket in the dashboard.</p>
             <p className="checkout-codes">
@@ -621,20 +641,53 @@ export default function BookingClient() {
               </p>
             )}
             <button type="submit" className="button checkout-primary" disabled={busy}>
-              {busy ? 'Uploading & verifying…' : 'Submit payment screenshot & go to dashboard →'}
+              {busy ? 'Uploading & verifying…' : 'Submit payment & view my ticket →'}
             </button>
             <button
               type="button"
               className="checkout-back"
               disabled={busy}
-              onClick={() => {
-                detailsDialog.current.close();
-                window.location.assign('/status#bookings-list');
-              }}
+              onClick={() => setCheckoutStep('ticket')}
             >
-              Pay later &amp; go to dashboard →
+              View reserved ticket
             </button>
           </form>
+        ) : (
+          <div className="booking-form" id="booking-ticket-confirmation">
+            <p className="checkout-kicker" style={{ color: '#075239' }}>Step 4 of 4 · Ticket confirmed</p>
+            <h2 id="booking-details-title">Your Ticket</h2>
+            <p className="dash-success" role="status" style={{ margin: '8px 0 14px' }}>
+              Payment submitted · awaiting staff verification. You can check your result anytime with your mobile number — no login needed.
+            </p>
+            <div style={{ border: '2px dashed #075239', borderRadius: '14px', padding: '16px', background: '#f8fbf9', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid #d5e2da', paddingBottom: '10px', marginBottom: '10px' }}>
+                <strong style={{ color: '#075239', letterSpacing: '.06em' }}>✦ KERALA LOTTERY</strong>
+                <span className="dash-badge">PAYMENT SUBMITTED</span>
+              </div>
+              <p className="checkout-codes" style={{ fontSize: '1.15rem', margin: '6px 0' }}>
+                {reservedBookings.map(b => b.code).join(' · ')}
+              </p>
+              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px 12px', fontSize: '13px', margin: '10px 0 0' }}>
+                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>NAME</dt><dd style={{ margin: 0, fontWeight: 700 }}>{submittedDetails?.name}</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>MOBILE</dt><dd style={{ margin: 0, fontWeight: 700 }}>{submittedDetails?.mobile}</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>LOCATION</dt><dd style={{ margin: 0 }}>{submittedDetails?.city}, {submittedDetails?.state} - {submittedDetails?.pincode}</dd></div>
+                <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>AMOUNT</dt><dd style={{ margin: 0, fontWeight: 700 }}>₹{upiAmount}</dd></div>
+                {transactionId && <div><dt style={{ fontSize: '10px', color: '#5b6c61', fontWeight: 700 }}>UTR / REF</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{transactionId}</dd></div>}
+              </dl>
+            </div>
+            <button type="button" className="button checkout-primary" onClick={() => window.print()}>
+              Print / Save ticket
+            </button>
+            <a className="button button-dark" href="/results" style={{ width: '100%', textAlign: 'center', marginTop: '8px', display: 'inline-block' }}>
+              Check result with mobile number →
+            </a>
+            <a className="checkout-back" href="/status" style={{ textAlign: 'center', display: 'block', marginTop: '8px' }}>
+              {account ? 'Open My Tickets dashboard →' : 'Sign in / Create account (optional) →'}
+            </a>
+            <button type="button" className="checkout-back" onClick={() => detailsDialog.current.close()}>
+              Book more tickets
+            </button>
+          </div>
         )}
       </dialog>
 
@@ -644,20 +697,14 @@ export default function BookingClient() {
             <strong>{selected.length}</strong> selected{' '}
             <small>Total · ₹{(selectedTotalPaise / 100).toFixed(2)}</small>
           </span>
-          {signIn ? (
-            <a className="booking-continue" href="/status?return=booking#dashboard">
-              Sign in to reserve
-            </a>
-          ) : (
-            <button
-              type="button"
-              className="booking-continue"
-              disabled={!selected.length || busy || loadingAccount}
-              onClick={openDetails}
-            >
-              {loadingAccount ? 'Checking account…' : 'Reserve tickets'}
-            </button>
-          )}
+          <button
+            type="button"
+            className="booking-continue"
+            disabled={!selected.length || busy}
+            onClick={openDetails}
+          >
+            Reserve tickets
+          </button>
         </div>
       </div>
     </main>
