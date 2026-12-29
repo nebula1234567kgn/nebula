@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { auth } from '../../../../lib/auth';
 import { db, identity } from '../../../../lib/db';
 
@@ -82,9 +82,11 @@ export async function POST(request) {
       return json({ error: 'Invalid booking selection.' }, 400);
     }
 
-    if (transactionId.length < 4 || transactionId.length > 100) {
-      return json({ error: 'Enter a valid transaction or UTR reference (4–100 characters).' }, 400);
+    if (!/^[A-Za-z0-9]{8,30}$/.test(transactionId)) {
+      return json({ error: 'Enter a valid Transaction / UTR ID (8–30 letters or digits, no spaces).' }, 400);
     }
+
+    const receiptHash = receiptBuffer ? createHash('sha256').update(receiptBuffer).digest('hex') : null;
 
     await db().query('SELECT expire_unpaid_reservations()');
     client = await db().connect();
@@ -117,14 +119,31 @@ export async function POST(request) {
       return json({ error: 'One or more bookings are no longer pending payment.' }, 409);
     }
 
+    const duplicate = await client.query(
+      `SELECT id FROM bookings
+       WHERE payment_status <> 'cancelled'
+         AND NOT (id = ANY($1::uuid[]))
+         AND (
+           upper(transaction_id) = upper($2)
+           OR ($3::text IS NOT NULL AND receipt_hash = $3)
+         )
+       LIMIT 1`,
+      [bookingIds, transactionId, receiptHash]
+    );
+    if (duplicate.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return json({ error: 'This Transaction / UTR ID or payment screenshot has already been used. Upload a unique valid payment proof.' }, 409);
+    }
+
     for (const b of bookings) {
       await client.query(
         `UPDATE bookings
          SET transaction_id = $1,
              receipt_data = COALESCE($2, receipt_data),
-             receipt_type = COALESCE($3, receipt_type)
-         WHERE id = $4`,
-        [transactionId, receiptBuffer, receiptType, b.id]
+             receipt_type = COALESCE($3, receipt_type),
+             receipt_hash = COALESCE($4, receipt_hash)
+         WHERE id = $5`,
+        [transactionId.toUpperCase(), receiptBuffer, receiptType, receiptHash, b.id]
       );
       await client.query(
         `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'payment_submitted')`,

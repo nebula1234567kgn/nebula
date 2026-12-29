@@ -625,17 +625,21 @@ export default function BookingClient() {
               </div>
             )}
             <label className="form-field">
-              <span>Transaction / UTR reference</span>
+              <span>Transaction / UTR reference (8–30 letters/digits)</span>
               <input
                 name="transactionId"
                 value={transactionId}
                 onChange={e => setTransactionId(e.target.value)}
-                minLength={4}
-                maxLength={100}
+                pattern="[A-Za-z0-9]{8,30}"
+                minLength={8}
+                maxLength={30}
                 placeholder="Enter 12-digit UTR / UPI transaction ID"
                 required
               />
             </label>
+            <p style={{ fontSize: '12px', color: '#4f5d50', margin: '4px 0 10px' }}>
+              Your ticket is confirmed only after your uploaded payment screenshot and Transaction / UTR ID match. Duplicate screenshots or UTRs are rejected.
+            </p>
             {formError && (
               <p className="dash-error" role="alert">
                 {formError}

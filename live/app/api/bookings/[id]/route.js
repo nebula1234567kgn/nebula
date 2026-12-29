@@ -19,10 +19,13 @@ export async function POST(request,{params}) {
   if(!['paid','cancel'].includes(action) && b.payment_status !== 'paid'){await client.query('ROLLBACK');return Response.json({error:'Confirm payment first'},{status:409});}
   if(action === 'paid' && b.payment_status !== 'pending' || action === 'redeemed' && b.redeemed_at){await client.query('ROLLBACK');return Response.json({error:'Action already completed or unavailable'},{status:409});}
   if(action==='cancel' && b.payment_status !== 'pending'){await client.query('ROLLBACK');return Response.json({error:'Only pending bookings can be cancelled'},{status:409});}
-  if(action==='paid' && !b.receipt_data){const deadline=await client.query("SELECT reserved_until > clock_timestamp() AS valid FROM tickets WHERE id=$1 AND status='reserved'",[b.ticket_id]);if(!deadline.rows[0]?.valid){await client.query('ROLLBACK');return Response.json({error:'Reservation expired. Review any late payment with support.'},{status:409});}}
+  if(action==='paid'){
+   if(!b.receipt_data || !b.transaction_id){await client.query('ROLLBACK');return Response.json({error:'Both payment screenshot and Transaction / UTR ID are required before confirming.'},{status:409});}
+   if(reference.trim().toUpperCase()!==String(b.transaction_id).trim().toUpperCase()){await client.query('ROLLBACK');return Response.json({error:'Transaction ID mismatch. Entered UTR does not match the customer submission.'},{status:409});}
+  }
   if(action==='cancel') { await client.query("UPDATE bookings SET payment_status='cancelled' WHERE id=$1",[id]); await client.query("UPDATE tickets SET status='available', reserved_until=NULL WHERE id=$1",[b.ticket_id]); }
   else if(action==='paid') {
-   await client.query("INSERT INTO payment_records(booking_id,amount_paise,method,reference,confirmed_by) VALUES($1,$2,'offline',$3,$4)",[id,b.amount_paise,reference.trim(),me.user.id]);
+   await client.query("INSERT INTO payment_records(booking_id,amount_paise,method,reference,confirmed_by) VALUES($1,$2,'offline',$3,$4)",[id,b.amount_paise,reference.trim().toUpperCase(),me.user.id]);
    await client.query("UPDATE bookings SET payment_status='paid', coupon_code=COALESCE(coupon_code, encode(gen_random_bytes(12),'hex')) WHERE id=$1",[id]);
    await client.query("UPDATE tickets SET status='sold', reserved_until=NULL WHERE id=$1",[b.ticket_id]);
   }
