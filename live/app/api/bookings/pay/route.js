@@ -119,6 +119,11 @@ export async function POST(request) {
       return json({ error: 'One or more bookings are no longer pending payment.' }, 409);
     }
 
+    await client.query('SELECT pg_advisory_xact_lock(hashtext(upper($1)))', [transactionId]);
+    if (receiptHash) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [receiptHash]);
+    }
+
     const duplicate = await client.query(
       `SELECT id FROM bookings
        WHERE payment_status <> 'cancelled'
@@ -130,7 +135,14 @@ export async function POST(request) {
        LIMIT 1`,
       [bookingIds, transactionId, receiptHash]
     );
-    if (duplicate.rows.length > 0) {
+    const duplicatePayment = await client.query(
+      `SELECT booking_id FROM payment_records
+       WHERE upper(reference) = upper($1)
+         AND NOT (booking_id = ANY($2::uuid[]))
+       LIMIT 1`,
+      [transactionId, bookingIds]
+    );
+    if (duplicate.rows.length > 0 || duplicatePayment.rows.length > 0) {
       await client.query('ROLLBACK');
       return json({ error: 'This Transaction / UTR ID or payment screenshot has already been used. Upload a unique valid payment proof.' }, 409);
     }
