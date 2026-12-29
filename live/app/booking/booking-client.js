@@ -39,8 +39,9 @@ export default function BookingClient() {
   const [transactionId, setTransactionId] = useState('');
   const [receiptFile, setReceiptFile] = useState(null);
   const [receiptPreview, setReceiptPreview] = useState('');
-  const [paymentConfig, setPaymentConfig] = useState({ upiId: '', upiQrUrl: '' });
+  const [paymentConfig, setPaymentConfig] = useState({ upiId: 'financialconsultant393@okaxis', upiQrUrl: '/payment-qr.jpeg' });
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
   const detailsDialog = useRef(null);
 
   useEffect(() => {
@@ -224,6 +225,36 @@ export default function BookingClient() {
   }
 
   const reservedTotalPaise = reservedBookings.reduce((sum, b) => sum + Number(b.amount_paise || 0), 0);
+  const activeUpiId = paymentConfig.upiId || 'financialconsultant393@okaxis';
+  const upiAmount = (reservedTotalPaise / 100).toFixed(2);
+  const upiNote = reservedBookings.map(b => b.code).join(',').slice(0, 50) || 'Kerala Lottery';
+  const upiQuery = `pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent('Kerala Lottery')}&am=${upiAmount}&cu=INR&tn=${encodeURIComponent(upiNote)}`;
+  const upiApps = [
+    {
+      name: 'PhonePe',
+      href: `phonepe://pay?${upiQuery}`,
+      logo: 'https://upload.wikimedia.org/wikipedia/commons/7/71/PhonePe_Logo.svg',
+      accent: '#5f259f',
+    },
+    {
+      name: 'Google Pay',
+      href: `tez://upi/pay?${upiQuery}`,
+      logo: 'https://upload.wikimedia.org/wikipedia/commons/f/f2/Google_Pay_Logo.svg',
+      accent: '#1a73e8',
+    },
+    {
+      name: 'Paytm',
+      href: `paytmmp://pay?${upiQuery}`,
+      logo: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Paytm_Logo_%28standalone%29.svg',
+      accent: '#00baf2',
+    },
+    {
+      name: 'Any UPI App',
+      href: `upi://pay?${upiQuery}`,
+      logo: 'https://upload.wikimedia.org/wikipedia/commons/e/e1/UPI-Logo-vector.svg',
+      accent: '#075239',
+    },
+  ];
 
   useEffect(() => {
     if (checkoutStep !== 'payment' || !reservedBookings.length || paymentConfig.upiQrUrl || !paymentConfig.upiId) {
@@ -495,20 +526,62 @@ export default function BookingClient() {
             <p className="checkout-codes">
               {reservedBookings.map(b => b.code).join(' · ')} — Total: ₹{(reservedTotalPaise / 100).toFixed(2)}
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', padding: '1rem', border: '1px solid #d9dfd7', borderRadius: '12px', background: '#fafbf9', marginBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.65rem', padding: '1rem', border: '1px solid #d9dfd7', borderRadius: '12px', background: '#fafbf9', marginBottom: '0.75rem' }}>
+              <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', padding: '8px 12px', borderRadius: '8px', background: '#edf5f0', border: '1px solid #c7ddd0' }}>
+                <div style={{ fontSize: '0.9rem', overflowWrap: 'anywhere' }}>
+                  <small style={{ display: 'block', fontSize: '0.72rem', color: '#4f5d50', fontWeight: 700 }}>UPI ID</small>
+                  <strong>{activeUpiId}</strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(activeUpiId).then(() => {
+                      setCopiedUpi(true);
+                      setTimeout(() => setCopiedUpi(false), 2000);
+                    }).catch(() => {});
+                  }}
+                  style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #075239', background: '#fff', color: '#075239', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                >
+                  {copiedUpi ? 'Copied ✓' : 'Copy UPI ID'}
+                </button>
+              </div>
+              <div style={{ width: '100%' }}>
+                <small style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#4f5d50', marginBottom: '6px', textAlign: 'center' }}>
+                  Tap to pay directly with a UPI app (₹{upiAmount})
+                </small>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+                  {upiApps.map(app => (
+                    <a
+                      key={app.name}
+                      href={app.href}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        padding: '10px 8px',
+                        borderRadius: '8px',
+                        border: `1px solid ${app.accent}33`,
+                        background: '#ffffff',
+                        color: '#16281f',
+                        textDecoration: 'none',
+                        fontWeight: 700,
+                        fontSize: '0.82rem',
+                        minHeight: '44px',
+                      }}
+                    >
+                      <img src={app.logo} alt="" style={{ height: '18px', width: 'auto', maxWidth: '52px', objectFit: 'contain' }} />
+                      <span>{app.name}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
               {paymentConfig.upiQrUrl ? (
                 <img src={paymentConfig.upiQrUrl} alt="UPI Payment QR Code" style={{ width: '200px', height: '200px', objectFit: 'contain', borderRadius: '8px' }} />
               ) : qrDataUrl ? (
                 <img src={qrDataUrl} alt="UPI Payment QR Code" style={{ width: '200px', height: '200px', borderRadius: '8px' }} />
-              ) : (
-                <div style={{ width: '200px', height: '140px', display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0.75rem', border: '1px dashed #9aa79a', borderRadius: '8px', fontSize: '0.85rem', color: '#4f5d50' }}>
-                  QR code ready — set <code>PAYMENT_UPI_ID</code> or <code>PAYMENT_UPI_QR_URL</code> in <code>.env.local</code>
-                </div>
-              )}
-              {paymentConfig.upiId && (
-                <strong style={{ fontSize: '0.9rem' }}>UPI ID: {paymentConfig.upiId}</strong>
-              )}
-              <small style={{ color: '#4f5d50' }}>Payable amount: ₹{(reservedTotalPaise / 100).toFixed(2)} · Held for 15 minutes</small>
+              ) : null}
+              <small style={{ color: '#4f5d50' }}>Payable amount: ₹{upiAmount} · Held for 15 minutes</small>
             </div>
             <label className="form-field">
               <span>Upload payment screenshot (JPG, PNG or PDF, max 2 MB)</span>
