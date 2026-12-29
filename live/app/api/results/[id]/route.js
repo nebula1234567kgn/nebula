@@ -9,11 +9,26 @@ export async function GET(request, { params }) {
     const { id } = await params;
     if (!uuidRe.test(id)) return Response.json({ error: 'Result not found.' }, { status: 404 });
     const { rows } = await db().query(
-      `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_at
+      `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_by, is_published, published_at
        FROM draw_results WHERE id::text = $1 AND is_published = true`,
       [id]
     );
-    return rows.length ? Response.json({ result: rows[0] }) : Response.json({ error: 'Result not found.' }, { status: 404 });
+    const row = rows[0];
+    if (!row) return Response.json({ error: 'Result not found.' }, { status: 404 });
+    if (row.published_by !== 'system-rotation') {
+      const me = await identity(auth);
+      if (!me) return Response.json({ error: 'Result not found.' }, { status: 404 });
+      if (!['admin', 'superadmin'].includes(me.role)) {
+        const own = await db().query(
+          `SELECT 1 FROM bookings b JOIN tickets t ON t.id = b.ticket_id
+           WHERE b.user_id = $1 AND b.payment_status = 'paid' AND upper(t.code) = upper($2) LIMIT 1`,
+          [me.user.id, row.winning_number]
+        );
+        if (!own.rows.length) return Response.json({ error: 'Result not found.' }, { status: 404 });
+      }
+    }
+    const { published_by, is_published, ...publicRow } = row;
+    return Response.json({ result: publicRow });
   } catch (e) {
     console.error('Result unavailable', e);
     return Response.json({ error: 'Result is currently unavailable.' }, { status: 503 });

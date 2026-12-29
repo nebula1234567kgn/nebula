@@ -34,23 +34,15 @@ export async function GET(request) {
       return Response.json({ results: rows }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
-    const [{ rows: custom }, { rows: pool }] = await Promise.all([
-      db().query(
-        `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_at
-         FROM draw_results
-         WHERE is_published = true AND published_by <> 'system-rotation'
-         ORDER BY draw_date DESC, published_at DESC LIMIT 100`
-      ),
-      db().query(
-        `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_at
-         FROM draw_results
-         WHERE is_published = true AND published_by = 'system-rotation'
-         ORDER BY id ASC`
-      ),
-    ]);
+    const { rows: pool } = await db().query(
+      `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_at
+       FROM draw_results
+       WHERE is_published = true AND published_by = 'system-rotation'
+       ORDER BY id ASC`
+    );
 
     const rotated = getDailyRotated(pool, 10);
-    return Response.json({ results: [...custom, ...rotated] });
+    return Response.json({ results: rotated });
   } catch (e) {
     console.error('Results unavailable', e);
     return Response.json({ error: 'Results are currently unavailable.' }, { status: 503 });
