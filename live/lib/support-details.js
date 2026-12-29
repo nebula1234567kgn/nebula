@@ -1,3 +1,5 @@
+import { db } from './db';
+
 const defaults = {
   phone: '7763801835',
   email: 'info@keralalucky.com',
@@ -15,7 +17,20 @@ export function getSupportDetails() {
     hours: process.env.SUPPORT_HOURS ?? defaults.hours,
     upiId: process.env.PAYMENT_UPI_ID || 'financialconsultant393@okaxis',
     upiQrUrl: process.env.PAYMENT_UPI_QR_URL || '/payment-qr.jpeg',
-    upiId: process.env.PAYMENT_UPI_ID || 'financialconsultant393@okaxis',
-    upiQrUrl: process.env.PAYMENT_UPI_QR_URL || '/payment-qr.jpeg',
   };
+}
+
+export async function getLiveSupportDetails() {
+  const base = getSupportDetails();
+  if (!process.env.DATABASE_URL) return base;
+  try {
+    const { rows } = await db().query('SELECT key, value FROM site_settings');
+    const overrides = {};
+    for (const row of rows) {
+      if (row.value !== '') overrides[row.key] = row.value;
+    }
+    return { ...base, ...overrides };
+  } catch {
+    return base;
+  }
 }
