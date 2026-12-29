@@ -33,21 +33,21 @@ export async function POST(request) {
 
     const field = key => (typeof body?.details?.[key] === 'string' ? body.details[key].trim() : '');
     const name = field('name');
-    const email = field('email');
     const mobile = field('mobile');
-    const pincode = field('pincode');
-    const state = field('state');
-    const city = field('city');
+    const pincode = field('pincode') || null;
+    const state = field('state') || null;
+    const city = field('city') || null;
     const ageDeclared = body?.details?.ageDeclared === true;
 
     if (
       name.length < 2 || name.length > 100 ||
-      !me.user.email || email.toLowerCase() !== me.user.email.toLowerCase() ||
-      !/^[0-9]{10}$/.test(mobile) || !/^[0-9]{6}$/.test(pincode) ||
-      state.length < 2 || state.length > 80 ||
-      city.length < 2 || city.length > 80
+      !me.user.email ||
+      !/^[0-9]{10}$/.test(mobile) ||
+      (pincode && !/^[0-9]{6}$/.test(pincode)) ||
+      (state && (state.length < 2 || state.length > 80)) ||
+      (city && (city.length < 2 || city.length > 80))
     ) {
-      return json({ error: 'Enter your account email, full name, 10-digit mobile number, 6-digit pincode, state and city.' }, 400);
+      return json({ error: 'Enter your full name and a valid 10-digit mobile number.' }, 400);
     }
     if (!ageDeclared) {
       return json({ error: 'You must confirm that you are 18 years or older to book tickets.' }, 400);

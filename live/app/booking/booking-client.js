@@ -161,11 +161,7 @@ export default function BookingClient() {
     const fd = new FormData(form);
     const details = {
       name: fd.get('name'),
-      email: fd.get('email'),
       mobile: fd.get('mobile'),
-      pincode: fd.get('pincode'),
-      state: fd.get('state'),
-      city: fd.get('city'),
       ageDeclared: fd.get('ageDeclared') === 'on',
     };
     setBusy(true);
@@ -444,7 +440,7 @@ export default function BookingClient() {
           <form className="booking-form" onSubmit={save} key={account?.email}>
             <p className="checkout-kicker">Step 2 of 3 · Customer details</p>
             <h2 id="booking-details-title">Booking details</h2>
-            <p>Enter your details to reserve your selected tickets and proceed to payment.</p>
+            <p>Enter your name and mobile number to reserve your selected tickets.</p>
             <p className="checkout-codes">{selected.join(' · ')}</p>
             <label className="form-field">
               <span>Full name</span>
@@ -458,52 +454,18 @@ export default function BookingClient() {
               />
             </label>
             <label className="form-field">
-              <span>Email</span>
+              <span>Mobile number</span>
               <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={account?.email ?? ''}
-                readOnly
+                name="mobile"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                pattern="[0-9]{10}"
+                maxLength={10}
+                placeholder="10-digit mobile number"
+                required
               />
             </label>
-            <div className="form-row">
-              <label className="form-field">
-                <span>Mobile number</span>
-                <input
-                  name="mobile"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  pattern="[0-9]{10}"
-                  maxLength={10}
-                  placeholder="10 digits"
-                  required
-                />
-              </label>
-              <label className="form-field">
-                <span>Pincode</span>
-                <input
-                  name="pincode"
-                  inputMode="numeric"
-                  autoComplete="postal-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  placeholder="6 digits"
-                  required
-                />
-              </label>
-            </div>
-            <div className="form-row">
-              <label className="form-field">
-                <span>State</span>
-                <input name="state" autoComplete="address-level1" minLength={2} maxLength={80} required />
-              </label>
-              <label className="form-field">
-                <span>City</span>
-                <input name="city" autoComplete="address-level2" minLength={2} maxLength={80} required />
-              </label>
-            </div>
             <label className="form-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '0.5rem' }}>
               <input type="checkbox" name="ageDeclared" required style={{ width: 'auto' }} />
               <span>I confirm that I am 18 years of age or older.</span>
