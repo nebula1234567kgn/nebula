@@ -464,7 +464,12 @@ export default function BookingClient() {
         className="checkout-dialog"
         aria-labelledby="booking-details-title"
         onCancel={event => {
-          if (busy) event.preventDefault();
+          if (busy) {
+            event.preventDefault();
+          } else if (checkoutStep === 'payment' && reservedBookings.length > 0) {
+            setConfirmed(true);
+            setMessage('Your tickets are reserved for 15 minutes. Upload your payment screenshot in My Tickets.');
+          }
         }}
       >
         {checkoutStep === 'details' ? (
@@ -570,7 +575,7 @@ export default function BookingClient() {
                         minHeight: '44px',
                       }}
                     >
-                      <img src={app.logo} alt="" style={{ height: '18px', width: 'auto', maxWidth: '52px', objectFit: 'contain' }} />
+                      <img src={app.logo} alt="" onError={e => { e.currentTarget.hidden = true; }} style={{ height: '18px', width: 'auto', maxWidth: '52px', objectFit: 'contain' }} />
                       <span>{app.name}</span>
                     </a>
                   ))}

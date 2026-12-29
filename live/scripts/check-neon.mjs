@@ -12,7 +12,7 @@ if (missing.length) {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   try {
     await client.connect();
-    const tables = ['events', 'tickets', 'bookings', 'app_roles', 'audit_log', 'draw_results', 'support_messages', 'prize_tiers', 'payment_records', 'community_predictions', 'counter_sales', 'demo_bookings'];
+    const tables = ['events', 'tickets', 'bookings', 'app_roles', 'audit_log', 'draw_results', 'support_messages', 'prize_tiers', 'payment_records', 'community_predictions', 'counter_sales', 'demo_bookings', 'password_reset_tokens'];
     const result = await client.query('SELECT name, to_regclass(name) IS NOT NULL AS present FROM unnest($1::text[]) AS name', [tables]);
     const absent = result.rows.filter(row => !row.present).map(row => row.name);
     if (absent.length) {
