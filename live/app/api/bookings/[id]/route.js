@@ -22,6 +22,12 @@ export async function POST(request,{params}) {
   if(action==='paid'){
    if(!b.receipt_data || !b.transaction_id){await client.query('ROLLBACK');return Response.json({error:'Both payment screenshot and Transaction / UTR ID are required before confirming.'},{status:409});}
    if(reference.trim().toUpperCase()!==String(b.transaction_id).trim().toUpperCase()){await client.query('ROLLBACK');return Response.json({error:'Transaction ID mismatch. Entered UTR does not match the customer submission.'},{status:409});}
+   const otherPaid=await client.query(
+    `SELECT pr.booking_id FROM payment_records pr JOIN bookings ob ON ob.id=pr.booking_id
+     WHERE upper(pr.reference)=upper($1) AND ob.user_id<>$2 LIMIT 1`,
+    [reference.trim(),b.user_id]
+   );
+   if(otherPaid.rows.length>0){await client.query('ROLLBACK');return Response.json({error:'Fraud check failed: this Transaction / UTR ID was already confirmed for another customer.'},{status:409});}
   }
   if(action==='cancel') { await client.query("UPDATE bookings SET payment_status='cancelled' WHERE id=$1",[id]); await client.query("UPDATE tickets SET status='available', reserved_until=NULL WHERE id=$1",[b.ticket_id]); }
   else if(action==='paid') {

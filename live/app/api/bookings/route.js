@@ -64,6 +64,19 @@ export async function POST(request) {
     client = await db().connect();
     await client.query('BEGIN');
 
+    const { rows: [pendingCheck] } = await client.query(
+      `SELECT count(*)::int AS count
+       FROM bookings
+       WHERE payment_status = 'pending'
+         AND expired_at IS NULL
+         AND (user_id = $1 OR phone = $2)`,
+      [bookingUserId, mobile]
+    );
+    if (pendingCheck.count + codes.length > 20) {
+      await client.query('ROLLBACK');
+      return json({ error: 'Maximum 20 pending tickets allowed at once. Complete payment or cancel an existing reservation first.' }, 429);
+    }
+
     const { rows: tickets } = await client.query(
       `SELECT t.id, t.code, t.status, e.name AS event_name, e.price_paise, e.active, e.starts_at
        FROM tickets t
