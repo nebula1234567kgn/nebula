@@ -13,7 +13,7 @@ const slides=[
  {image:'https://keralakinglottery.online/assets/uploads/hero/1768988594_Gemini_Generated_Image_k0dvsjk0dvsjk0dv.png',alt:'Kerala lottery featured banner'}];
 function localDateTime(value){if(!value)return '';const d=new Date(value);if(!Number.isFinite(d.getTime()))return '';const pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`}
 export default function Page(){
- const pathname=usePathname();const statusPage=pathname==='/status';
+ const pathname=usePathname();const statusPage=pathname==='/login'||pathname==='/status';
  const [slide,setSlide]=useState(0),[carouselPlaying,setCarouselPlaying]=useState(true),[support,setSupport]=useState({}),[collections,setCollections]=useState([]),[notice,setNotice]=useState('');
  const [session,setSession]=useState(null),[role,setRole]=useState('student'),[view,setView]=useState('student'),[adminTab,setAdminTab]=useState('bookings'),[data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[signup,setSignup]=useState(false),[forgot,setForgot]=useState(false),[showPassword,setShowPassword]=useState(false),[verification,setVerification]=useState(null),[dashboardQuery,setDashboardQuery]=useState(''),[bookingRevision,setBookingRevision]=useState(0),[supportError,setSupportError]=useState(''),[events,setEvents]=useState([]),[messages,setMessages]=useState([]),[counterSales,setCounterSales]=useState([]),[adminResults,setAdminResults]=useState([]),[siteSettings,setSiteSettings]=useState(null),[verifyCode,setVerifyCode]=useState('');
  const dashboardRequest=useRef(0);

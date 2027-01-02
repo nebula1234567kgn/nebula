@@ -725,7 +725,7 @@ export default function BookingClient() {
             <a className="button button-dark" href="/results" style={{ width: '100%', textAlign: 'center', marginTop: '8px', display: 'inline-block' }}>
               Check result with mobile number →
             </a>
-            <a className="checkout-back" href="/status" style={{ textAlign: 'center', display: 'block', marginTop: '8px' }}>
+            <a className="checkout-back" href="/login" style={{ textAlign: 'center', display: 'block', marginTop: '8px' }}>
               {account ? 'Open My Tickets dashboard →' : 'Sign in / Create account (optional) →'}
             </a>
             <button type="button" className="checkout-back" onClick={() => detailsDialog.current.close()}>

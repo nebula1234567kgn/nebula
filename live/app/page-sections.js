@@ -4,7 +4,7 @@ import {createAuthClient} from '@neon/auth/next';
 import {downloadTicketPng,downloadTicketPdf,downloadCertificatePng,downloadCertificatePdf} from '../lib/download-ticket';
 const auth=createAuthClient();
 function useResults(){const [rows,setRows]=useState(null),[error,setError]=useState(''),[preview,setPreview]=useState(false);useEffect(()=>{const controller=new AbortController();fetch('/api/results',{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);setRows(d.results);setPreview(!!d.preview)}).catch(e=>{if(e.name!=='AbortError')setError(e.message)});return()=>controller.abort()},[]);return {rows,error,preview}}
-function MobileResultChecker(){
+export function MobileResultChecker(){
  const [phone,setPhone]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[data,setData]=useState(null),[nowMs,setNowMs]=useState(null);
  useEffect(()=>{setNowMs(Date.now());const timer=setInterval(()=>setNowMs(Date.now()),1000);return()=>clearInterval(timer)},[]);
  const istTimeStr=nowMs!==null?new Intl.DateTimeFormat('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Kolkata'}).format(new Date(nowMs))+' IST':'';

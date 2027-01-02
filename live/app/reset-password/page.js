@@ -54,12 +54,12 @@ function ResetPasswordForm() {
         {!token ? (
           <>
             <p className="dash-error" role="alert">Missing password reset token. Request a new recovery link from the sign-in page.</p>
-            <Link href="/status" className="button button-dark">Back to sign in →</Link>
+            <Link href="/login" className="button button-dark">Back to sign in →</Link>
           </>
         ) : done ? (
           <>
             <p className="dash-success" role="status">Your password has been updated. You can now sign in with your new password.</p>
-            <Link href="/status" className="button button-dark">Sign in now →</Link>
+            <Link href="/login" className="button button-dark">Sign in now →</Link>
           </>
         ) : (
           <form onSubmit={onSubmit}>
