@@ -5,7 +5,12 @@ import {downloadTicketPng,downloadTicketPdf,downloadCertificatePng,downloadCerti
 const auth=createAuthClient();
 function useResults(){const [rows,setRows]=useState(null),[error,setError]=useState(''),[preview,setPreview]=useState(false);useEffect(()=>{const controller=new AbortController();fetch('/api/results',{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);setRows(d.results);setPreview(!!d.preview)}).catch(e=>{if(e.name!=='AbortError')setError(e.message)});return()=>controller.abort()},[]);return {rows,error,preview}}
 function MobileResultChecker(){
- const [phone,setPhone]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[data,setData]=useState(null);
+ const [phone,setPhone]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[data,setData]=useState(null),[nowMs,setNowMs]=useState(null);
+ useEffect(()=>{setNowMs(Date.now());const timer=setInterval(()=>setNowMs(Date.now()),1000);return()=>clearInterval(timer)},[]);
+ const istTimeStr=nowMs!==null?new Intl.DateTimeFormat('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Kolkata'}).format(new Date(nowMs))+' IST':'';
+ const next2pm=nowMs!==null?nextDaily2pmIst(nowMs):null;
+ const secLeft=next2pm&&nowMs!==null?Math.max(0,Math.floor((next2pm.getTime()-nowMs)/1000)):null;
+ const timerParts=secLeft===null?null:[Math.floor(secLeft/3600),Math.floor((secLeft%3600)/60),secLeft%60];
  async function check(e){
   e.preventDefault();
   setLoading(true);setError('');setData(null);
@@ -29,8 +34,17 @@ function MobileResultChecker(){
   </form>
   {error&&<p className="inline-error" role="alert" style={{marginTop:'12px'}}>{error}</p>}
   {data&&data.tickets.length===0&&<p style={{marginTop:'14px',fontWeight:600}}>No ticket bookings found for {data.phone}.</p>}
-  {data&&data.tickets.length>0&&<div style={{marginTop:'16px',display:'grid',gap:'10px'}}>
-   {!data.results_released_today&&<p style={{margin:0,padding:'10px 12px',borderRadius:'8px',background:'#fff6d8',color:'#6b4b00',fontSize:'13px',fontWeight:600}}>◷ Today&apos;s results will be announced at <strong>{data.release_time_label||'2:00 PM IST'}</strong>. Please check again after 2:00 PM IST.</p>}
+  {data&&data.tickets.length>0&&<div className="result-check-list">
+   <div className="result-time-banner" role="status">
+    <div>
+     <small>CURRENT TIME (IST)</small>
+     <strong>{istTimeStr||'Loading…'}</strong>
+    </div>
+    <div>
+     <small>{data.results_released_today?'RESULT STATUS':'NEXT 2:00 PM IST ANNOUNCEMENT'}</small>
+     {data.results_released_today?<strong>● Results Open Now (2:00 PM IST passed)</strong>:timerParts?<strong>{String(timerParts[0]).padStart(2,'0')}h : {String(timerParts[1]).padStart(2,'0')}m : {String(timerParts[2]).padStart(2,'0')}s left</strong>:<strong>Opens at 2:00 PM IST</strong>}
+    </div>
+   </div>
    {data.tickets.map((t,i)=>t.won?<article key={`${t.ticket_code}-${i}`} className="winner-congrats-banner" role="region" aria-label="Winning Ticket Congratulations">
     <div className="winner-congrats-confetti" aria-hidden="true"/>
     <div className="winner-congrats-top">
@@ -58,18 +72,30 @@ function MobileResultChecker(){
       <a href={'/verify-ticket?code='+encodeURIComponent(t.ticket_code)+(t.booking_id?'&ref='+encodeURIComponent(t.booking_id):'')} className="winner-congrats-link">Verify QR →</a>
      </div>
     </div>
-   </article>:<div key={`${t.ticket_code}-${i}`} style={{padding:'12px 14px',border:'1px solid #d4dbcf',borderRadius:'10px',background:'#fffdf8'}}>
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:'8px'}}>
-     <strong style={{fontSize:'18px'}}>{t.ticket_code}</strong>
-     <span className="dash-badge">{t.result_expired?'EXPIRED':t.pending_announcement?'PENDING 2 PM IST':t.payment_status.toUpperCase()}</span>
+   </article>:<article key={`${t.ticket_code}-${i}`} className="result-ticket-card">
+    <div className="result-ticket-card-head">
+     <div>
+      <small>{t.collection_name}</small>
+      <strong>{t.ticket_code}</strong>
+     </div>
+     <span className={'result-status-pill '+(t.result_expired?'is-expired':t.payment_status==='paid'?'is-paid':t.payment_submitted?'is-submitted':'is-pending')}>
+      {t.result_expired?'EXPIRED':t.payment_status==='paid'?(t.pending_announcement?'PAID · RESULT AT 2 PM IST':'PAYMENT VERIFIED'):t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase()}
+     </span>
     </div>
-    <p style={{margin:'4px 0',fontSize:'13px'}}>{t.collection_name} · ₹{(Number(t.amount_paise||0)/100).toFixed(2)} · Booked {new Date(t.booked_at).toLocaleDateString()}</p>
-    <p style={{margin:'4px 0 0',fontSize:'12px',color:'#5a655c'}}>{t.result_expired?'Expired — results older than 7 days are automatically removed.':t.pending_announcement?'Results are announced at 2:00 PM IST. Check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket active · no winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting verification.':'Pending payment · complete payment to activate ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}</p>
-    <div style={{display:'flex',flexWrap:'wrap',gap:'8px',marginTop:'8px'}}>
-     <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPdf({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Ticket (PDF)</button>
-     <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPng({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Ticket (PNG)</button>
+    <dl className="result-ticket-meta">
+     <div><dt>FULL NAME</dt><dd>{t.holder_name||'—'}</dd></div>
+     <div><dt>MOBILE</dt><dd>{data.phone}</dd></div>
+     <div><dt>AMOUNT</dt><dd>₹{(Number(t.amount_paise||0)/100).toFixed(2)}</dd></div>
+     <div><dt>BOOKED</dt><dd>{new Date(t.booked_at).toLocaleDateString('en-IN')}</dd></div>
+    </dl>
+    <p className="result-ticket-note">
+     {t.result_expired?'Expired — results older than 7 days are automatically removed.':t.pending_announcement?'Result will be announced at 2:00 PM IST. Please check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket verified & active. No winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting staff verification. Result will be checked at 2:00 PM IST once confirmed.':'Pending payment · upload payment screenshot to activate your ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}
+    </p>
+    <div style={{display:'flex',flexWrap:'wrap',gap:'10px',marginTop:'10px'}}>
+     <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPdf({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Download Ticket (PDF)</button>
+     <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPng({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Download Ticket (PNG)</button>
     </div>
-   </div>)}
+   </article>)}
   </div>}
  </div>;
 }

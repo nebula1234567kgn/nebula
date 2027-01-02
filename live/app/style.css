@@ -503,3 +503,82 @@ body:has(.booking-total) .whatsapp-float{bottom:92px}
   .winner-congrats-hero{gap:12px}
   .winner-trophy{width:52px;height:52px;font-size:26px;border-radius:14px}
 }
+
+
+/* Mobile Result Checker Cards & Live IST Clock Banner */
+.result-check-list{margin-top:16px;display:grid;gap:12px}
+.result-time-banner{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px 18px;
+  padding:12px 16px;
+  border-radius:12px;
+  background:linear-gradient(135deg,#063e2a,#0b5c3f);
+  border:1.5px solid #e2bd47;
+  color:#ffffff;
+}
+.result-time-banner small{
+  display:block;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.1em;
+  color:#f5d76e;
+}
+.result-time-banner strong{
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+}
+.result-ticket-card{
+  padding:16px;
+  border:1.5px solid #d4dfd7;
+  border-left:6px solid #075239;
+  border-radius:12px;
+  background:#fffdf8;
+  box-shadow:0 6px 16px rgba(7,82,57,.07);
+}
+.result-ticket-card-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:10px;
+}
+.result-ticket-card-head small{
+  display:block;
+  font-size:11px;
+  font-weight:700;
+  color:#5b6c61;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.result-ticket-card-head strong{
+  font-size:21px;
+  font-family:"Courier New",monospace;
+  color:#075239;
+}
+.result-status-pill{
+  padding:5px 12px;
+  border-radius:999px;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.05em;
+}
+.result-status-pill.is-paid{background:#d9f5e3;color:#0b5d2b}
+.result-status-pill.is-submitted{background:#e3f0ff;color:#12458a}
+.result-status-pill.is-pending{background:#fff3cd;color:#7a5300}
+.result-status-pill.is-expired{background:#f8d7da;color:#7d1f26}
+.result-ticket-meta{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+  gap:8px 12px;
+  margin:0 0 10px;
+  padding:10px 12px;
+  border-radius:8px;
+  background:#f4f8f5;
+}
+.result-ticket-meta dt{font-size:10px;font-weight:700;color:#5b6c61;letter-spacing:.08em}
+.result-ticket-meta dd{margin:2px 0 0;font-size:13px;font-weight:700;color:#15251c;overflow-wrap:anywhere}
+.result-ticket-note{margin:0;font-size:13px;color:#4a584f;line-height:1.45}
