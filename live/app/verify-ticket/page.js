@@ -68,6 +68,7 @@ function VerifyTicketContent() {
   const certOpts = ticket?.won
     ? {
         winnerName: ticket.result.winner_name || ticket.holder_name || 'Winner',
+        mobile: ticket.phone || ticket.phone_masked || '',
         ticketCode: ticket.ticket_code,
         winningAmount: ticket.result.prize_label || 'Prize Confirmed',
         drawDate: ticket.result.draw_date,

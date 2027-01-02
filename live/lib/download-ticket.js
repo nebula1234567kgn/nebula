@@ -76,6 +76,51 @@ function formatDateDisplay(value) {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata' }).format(dt);
 }
 
+// Parses any admin-set prize text (e.g. "20 lakhs", "₹20,00,000/-", "12 Lakhs", "1 Crore", "50,000")
+// into a crisp two-line gold medal badge: { top: "20", bottom: "LAKHS" }.
+function parsePrizeBadge(rawAmount) {
+  const raw = String(rawAmount || '').trim();
+  if (!raw) return { top: 'PRIZE', bottom: 'CONFIRMED' };
+
+  const lower = raw.toLowerCase();
+  const croreMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:cr|crore|crores)/);
+  if (croreMatch) {
+    return { top: croreMatch[1], bottom: Number(croreMatch[1]) === 1 ? 'CRORE' : 'CRORES' };
+  }
+  const lakhMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:l|lac|lacs|lakh|lakhs)/);
+  if (lakhMatch) {
+    return { top: lakhMatch[1], bottom: Number(lakhMatch[1]) === 1 ? 'LAKH' : 'LAKHS' };
+  }
+  const kMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:k|thousand)/);
+  if (kMatch) {
+    return { top: `₹${kMatch[1]}K`, bottom: 'PRIZE' };
+  }
+
+  // Extract pure numeric rupees (e.g. "₹ 20,00,000/-" -> 2000000)
+  const numericOnly = raw.replace(/[^0-9.]/g, '');
+  const val = Number(numericOnly);
+  if (Number.isFinite(val) && val > 0) {
+    if (val >= 10000000) {
+      const cr = val / 10000000;
+      const crText = Number.isInteger(cr) ? String(cr) : cr.toFixed(1).replace(/\.0$/, '');
+      return { top: crText, bottom: cr === 1 ? 'CRORE' : 'CRORES' };
+    }
+    if (val >= 100000) {
+      const lk = val / 100000;
+      const lkText = Number.isInteger(lk) ? String(lk) : lk.toFixed(1).replace(/\.0$/, '');
+      return { top: lkText, bottom: lk === 1 ? 'LAKH' : 'LAKHS' };
+    }
+    if (val >= 1000) {
+      const k = val / 1000;
+      const kText = Number.isInteger(k) ? String(k) : k.toFixed(1).replace(/\.0$/, '');
+      return { top: `₹${kText}K`, bottom: 'PRIZE' };
+    }
+    return { top: `₹${Math.round(val)}`, bottom: 'PRIZE' };
+  }
+
+  return { top: raw.replace(/\/-$/, '').slice(0, 10).toUpperCase(), bottom: 'PRIZE' };
+}
+
 function saveCanvasAsPdf(canvas, filename, orientation = 'landscape') {
   const w = canvas.width;
   const h = canvas.height;
@@ -99,14 +144,9 @@ function triggerPngDownload(canvas, filename) {
 export async function renderTicketCanvas({
   codes = [],
   collectionName = 'Daily Bumper',
-  name = '',
-  mobile = '',
-  location = '',
   amount = '50.00',
   reference = '',
-  status = 'PAYMENT SUBMITTED',
   bookingId = '',
-  dateText = '',
 }) {
   const W = 1280;
   const H = 680;
@@ -117,10 +157,10 @@ export async function renderTicketCanvas({
   if (!ctx) return canvas;
 
   const primaryCode = codes[0] || 'KL-000000';
-  const serial = (reference || bookingId || primaryCode).replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 16) || 'KL2026TICKET';
+  const serial = (reference || bookingId || primaryCode).replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 14) || 'KL2026TICKET';
   const verifyUrl = buildVerifyUrl(primaryCode, bookingId);
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    width: 300,
+    width: 340,
     margin: 1,
     color: { dark: '#111111', light: '#ffffff' },
   });
@@ -130,225 +170,221 @@ export async function renderTicketCanvas({
   ctx.fillStyle = '#fdf4d7';
   ctx.fillRect(0, 0, W, H);
 
-  // Left vibrant golden-orange background sweep (NO TOI watermark!)
-  const leftGrad = ctx.createLinearGradient(0, 0, 860, H);
-  leftGrad.addColorStop(0, '#f7c547');
+  // Subtle security wave guilloche texture across the cream ticket
+  ctx.save();
+  ctx.strokeStyle = 'rgba(180, 140, 40, 0.14)';
+  ctx.lineWidth = 1.2;
+  for (let y = 24; y < H - 40; y += 14) {
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 24) {
+      const wave = Math.sin((x + y * 2) * 0.028) * 5;
+      if (x === 0) ctx.moveTo(x, y + wave);
+      else ctx.lineTo(x, y + wave);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Left vibrant golden-orange background sweep
+  const leftGrad = ctx.createLinearGradient(0, 0, 880, H);
+  leftGrad.addColorStop(0, '#f8cc4e');
   leftGrad.addColorStop(0.55, '#f2b12b');
-  leftGrad.addColorStop(1, '#e89117');
+  leftGrad.addColorStop(1, '#e68c14');
   ctx.fillStyle = leftGrad;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(820, 0);
-  ctx.lineTo(540, H);
+  ctx.lineTo(835, 0);
+  ctx.lineTo(560, H);
   ctx.lineTo(0, H);
   ctx.closePath();
   ctx.fill();
 
-  // Top & bottom subtle security pattern bars
-  ctx.fillStyle = '#2d4438';
-  ctx.fillRect(0, 0, W, 14);
-  ctx.fillRect(0, H - 46, W, 46);
-  ctx.fillStyle = '#f5e49b';
-  ctx.font = 'bold 15px Arial, sans-serif';
-  ctx.fillText(
-    'OFFICIAL BOOKING TICKET  ·  SCAN QR WITH GOOGLE LENS TO VERIFY TICKET & RESULT STATUS  ·  18+ PLAY RESPONSIBLY',
-    28,
-    H - 18
-  );
-
-  // Left burgundy accent diamond (2nd Prize style)
+  // Top & bottom subtle fine patterned security strips (clean, NO scan text)
+  ctx.fillStyle = '#33463a';
+  ctx.fillRect(0, 0, W, 16);
+  ctx.fillRect(0, H - 36, W, 36);
   ctx.save();
-  ctx.translate(145, 290);
+  ctx.strokeStyle = 'rgba(245, 228, 155, 0.25)';
+  ctx.lineWidth = 1.5;
+  for (let x = 0; x < W + 40; x += 18) {
+    ctx.beginPath();
+    ctx.moveTo(x, H - 36);
+    ctx.lineTo(x - 16, H);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Left burgundy accent diamond (2nd Prize)
+  ctx.save();
+  ctx.translate(148, 304);
   ctx.rotate(-0.22);
   ctx.fillStyle = '#992d17';
   ctx.beginPath();
-  ctx.roundRect(-118, -142, 236, 284, 34);
+  ctx.roundRect(-124, -154, 248, 308, 36);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,140,0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
   ctx.restore();
   ctx.fillStyle = '#fde6a6';
-  ctx.font = 'bold 18px Arial, sans-serif';
+  ctx.font = 'bold 20px Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('2ND PRIZE', 140, 206);
+  ctx.fillText('2ND PRIZE', 144, 214);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 62px Georgia, serif';
-  ctx.fillText('₹50L', 140, 276);
-  ctx.font = 'bold 18px Arial, sans-serif';
-  ctx.fillText('COMMON TO ALL', 140, 312);
+  ctx.font = 'bold 68px Georgia, serif';
+  ctx.fillText('₹50L', 144, 290);
+  ctx.font = 'bold 17px Arial, sans-serif';
+  ctx.fillText('COMMON TO ALL', 144, 330);
+  ctx.fillText('SERIES', 144, 352);
 
-  // Center bright yellow diamond (1st Prize highlight)
+  // Center bright yellow diamond (1st Prize)
   ctx.save();
-  ctx.translate(382, 286);
+  ctx.translate(395, 296);
   ctx.rotate(0.18);
-  ctx.fillStyle = '#fff03c';
+  ctx.fillStyle = '#fff038';
   ctx.beginPath();
-  ctx.roundRect(-142, -162, 284, 324, 38);
+  ctx.roundRect(-150, -172, 300, 344, 40);
   ctx.fill();
   ctx.strokeStyle = '#c88400';
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.restore();
   ctx.fillStyle = '#6c3e00';
-  ctx.font = 'bold 22px Arial, sans-serif';
-  ctx.fillText('1ST PRIZE', 382, 204);
+  ctx.font = 'bold 24px Arial, sans-serif';
+  ctx.fillText('1ST PRIZE', 395, 210);
   ctx.fillStyle = '#8e1b0a';
-  ctx.font = 'bold 74px Georgia, serif';
-  ctx.fillText('₹1 CR', 382, 286);
+  ctx.font = 'bold 80px Georgia, serif';
+  ctx.fillText('₹1 CR', 395, 298);
   ctx.fillStyle = '#5f3b00';
-  ctx.font = 'bold 19px Arial, sans-serif';
-  ctx.fillText('DRAW · 2:00 PM IST', 382, 330);
+  ctx.font = 'bold 18px Arial, sans-serif';
+  ctx.fillText('COMMON TO ALL', 395, 344);
+  ctx.fillText('SERIES', 395, 368);
 
-  // Right orange diamond (3rd Prize + Price tag)
+  // Right orange diamond (3rd Prize)
   ctx.save();
-  ctx.translate(646, 290);
+  ctx.translate(662, 302);
   ctx.rotate(-0.14);
   ctx.fillStyle = '#e8521c';
   ctx.beginPath();
-  ctx.roundRect(-114, -148, 228, 296, 30);
+  ctx.roundRect(-120, -158, 240, 316, 32);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,235,190,0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
   ctx.restore();
   ctx.fillStyle = '#fff3d4';
-  ctx.font = 'bold 18px Arial, sans-serif';
-  ctx.fillText('3RD PRIZE', 648, 210);
+  ctx.font = 'bold 20px Arial, sans-serif';
+  ctx.fillText('3RD PRIZE', 664, 216);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 56px Georgia, serif';
-  ctx.fillText('₹25L', 648, 276);
+  ctx.font = 'bold 60px Georgia, serif';
+  ctx.fillText('₹25L', 664, 286);
 
-  // Price sticker badge
+  // Price sticker badge on 3rd prize diamond
   ctx.fillStyle = '#fffdf4';
   ctx.strokeStyle = '#992d17';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.roundRect(576, 336, 142, 74, 14);
+  ctx.roundRect(590, 348, 148, 80, 14);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#7b2210';
   ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText('TICKET PRICE', 647, 360);
-  ctx.font = 'bold 34px Arial, sans-serif';
-  ctx.fillText(`₹${amount}`, 647, 396);
+  ctx.fillText('TICKET PRICE', 664, 374);
+  ctx.font = 'bold 36px Arial, sans-serif';
+  ctx.fillText(`₹${amount}`, 664, 412);
   ctx.textAlign = 'left';
 
-  // Top Header Branding
+  // Top Header Branding (Clean Kerala Lottery emblem, no TOI)
   ctx.fillStyle = '#114d36';
-  ctx.font = 'bold 30px Georgia, serif';
-  ctx.fillText('✦ KERALA LOTTERY', 36, 62);
+  ctx.font = 'bold 32px Georgia, serif';
+  ctx.fillText('✦ KERALA LOTTERY', 38, 66);
   ctx.fillStyle = '#4e3500';
-  ctx.font = 'bold 17px Arial, sans-serif';
-  ctx.fillText(collectionName.toUpperCase(), 38, 88);
+  ctx.font = 'bold 18px Arial, sans-serif';
+  ctx.fillText(collectionName.toUpperCase(), 40, 94);
 
   // Top-right Collection banner
   ctx.fillStyle = '#2d4438';
   ctx.beginPath();
-  ctx.roundRect(790, 32, 460, 56, 10);
+  ctx.roundRect(790, 32, 460, 62, 10);
   ctx.fill();
+  ctx.strokeStyle = '#e7c152';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = '#f5d76e';
-  ctx.font = 'bold 26px Georgia, serif';
+  ctx.font = 'bold 28px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(collectionName.toUpperCase(), 1020, 69);
+  ctx.fillText(collectionName.toUpperCase(), 1020, 72);
   ctx.textAlign = 'left';
 
-  // Customer Details pill on left-middle
-  ctx.fillStyle = 'rgba(255, 253, 244, 0.94)';
-  ctx.strokeStyle = '#9a6d0e';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(36, 444, 800, 62, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#15543c';
-  ctx.font = 'bold 13px Arial, sans-serif';
-  ctx.fillText('BOOKED FOR', 54, 466);
-  ctx.fillStyle = '#111d16';
-  ctx.font = 'bold 21px Arial, sans-serif';
-  ctx.fillText(name || 'Customer', 54, 493);
-
-  ctx.fillStyle = '#15543c';
-  ctx.font = 'bold 13px Arial, sans-serif';
-  ctx.fillText('MOBILE', 360, 466);
-  ctx.fillStyle = '#111d16';
-  ctx.font = 'bold 21px Arial, sans-serif';
-  ctx.fillText(mobile || '—', 360, 493);
-
-  ctx.fillStyle = '#15543c';
-  ctx.font = 'bold 13px Arial, sans-serif';
-  ctx.fillText('DRAW DATE', 590, 466);
-  ctx.fillStyle = '#111d16';
-  ctx.font = 'bold 20px Arial, sans-serif';
-  ctx.fillText(formatDateDisplay(dateText), 590, 493);
-
-  // Bottom Barcode Strip (replaces TOI watermark completely!)
+  // Bottom Barcode Strip + Serial (Clean white strip matching reference ticket, NO name/mobile/TOI)
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(36, 522, 800, 92);
+  ctx.fillRect(36, 514, 800, 102);
   ctx.strokeStyle = '#c8c2af';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(36, 522, 800, 92);
-  drawBarcode(ctx, 56, 536, 280, 64, serial);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(36, 514, 800, 102);
+  drawBarcode(ctx, 58, 532, 290, 66, serial);
   ctx.fillStyle = '#1b1d1b';
-  ctx.font = 'bold 34px "Courier New", monospace';
-  ctx.fillText(serial, 366, 580);
-  if (location) {
-    ctx.fillStyle = '#4e5951';
-    ctx.font = 'bold 13px Arial, sans-serif';
-    ctx.fillText(location.slice(0, 42), 366, 603);
-  }
+  ctx.font = 'bold 38px "Courier New", monospace';
+  ctx.fillText(serial, 384, 578);
 
   // Right White Perforated Ticket Number & Scannable QR Box
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(862, 108, 386, 506);
+  ctx.fillRect(862, 114, 386, 502);
   ctx.strokeStyle = '#1e382b';
   ctx.lineWidth = 3;
   ctx.setLineDash([10, 7]);
-  ctx.strokeRect(862, 108, 386, 506);
+  ctx.strokeRect(862, 114, 386, 502);
   ctx.setLineDash([]);
 
-  // Status badge pill
-  const upperStatus = String(status || 'PAYMENT SUBMITTED').toUpperCase();
+  // Subtle diagonal micro-texture inside right stub
+  ctx.save();
+  ctx.strokeStyle = 'rgba(21, 84, 60, 0.06)';
+  ctx.lineWidth = 1;
+  for (let y = 470; y < 608; y += 8) {
+    ctx.beginPath();
+    ctx.moveTo(880, y);
+    ctx.lineTo(1230, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Yellow TICKET NUMBER pill
   ctx.fillStyle = '#f5c233';
   ctx.beginPath();
-  ctx.roundRect(910, 126, 290, 34, 17);
+  ctx.roundRect(928, 134, 254, 34, 17);
   ctx.fill();
   ctx.fillStyle = '#442600';
-  ctx.font = 'bold 15px Arial, sans-serif';
+  ctx.font = 'bold 16px Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(upperStatus.slice(0, 24), 1055, 149);
+  ctx.fillText('TICKET NUMBER', 1055, 157);
 
-  // Ticket Number display
-  ctx.fillStyle = '#536057';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText('TICKET NUMBER', 1055, 186);
-
+  // Bold Ticket Number
   const codeDisplay = codes.length > 1 ? codes.slice(0, 2).join(' · ') : primaryCode;
   ctx.fillStyle = '#111b15';
-  ctx.font = codeDisplay.length > 12 ? 'bold 30px "Courier New", monospace' : 'bold 42px "Courier New", monospace';
-  ctx.fillText(codeDisplay, 1055, 232);
+  ctx.font = codeDisplay.length > 12 ? 'bold 30px "Courier New", monospace' : 'bold 44px "Courier New", monospace';
+  ctx.fillText(codeDisplay, 1055, 212);
   if (codes.length > 2) {
     ctx.fillStyle = '#15543c';
     ctx.font = 'bold 14px Arial, sans-serif';
-    ctx.fillText(`+${codes.length - 2} more ticket(s) in booking`, 1055, 256);
+    ctx.fillText(`+${codes.length - 2} more`, 1055, 236);
   }
 
-  // Scannable QR Code (Google Lens redirects to /verify-ticket)
-  ctx.drawImage(qrImg, 955, 272, 200, 200);
-  ctx.fillStyle = '#15543c';
-  ctx.font = 'bold 13px Arial, sans-serif';
-  ctx.fillText('SCAN WITH GOOGLE LENS', 1055, 492);
+  // Crisp scannable QR Code (NO text underneath!)
+  ctx.drawImage(qrImg, 938, 252, 234, 234);
+
+  // Clean Authorized Signatory signature
+  drawSignature(ctx, 980, 548, '#173866');
+  ctx.fillStyle = '#1a2921';
+  ctx.font = 'bold 14px Arial, sans-serif';
+  ctx.fillText('AUTHORIZED SIGNATORY', 1055, 576);
   ctx.fillStyle = '#5a665d';
   ctx.font = '12px Arial, sans-serif';
-  ctx.fillText('Verify ticket & winner details', 1055, 510);
-
-  // Clean Platform Authorized Signature (NO forged gov director signature)
-  drawSignature(ctx, 980, 562, '#173866');
-  ctx.fillStyle = '#1a2921';
-  ctx.font = 'bold 13px Arial, sans-serif';
-  ctx.fillText('AUTHORIZED SIGNATORY', 1055, 588);
-  ctx.fillStyle = '#5a665d';
-  ctx.font = '11px Arial, sans-serif';
-  ctx.fillText('KERALA LOTTERY PORTAL', 1055, 604);
+  ctx.fillText('KERALA LOTTERY PORTAL', 1055, 594);
   ctx.textAlign = 'left';
 
   // Vertical ticket stub code on far right margin
   ctx.save();
-  ctx.translate(1264, 360);
+  ctx.translate(1264, 365);
   ctx.rotate(Math.PI / 2);
   ctx.fillStyle = '#2d4438';
   ctx.font = 'bold 20px "Courier New", monospace';
@@ -373,6 +409,7 @@ export async function downloadTicketPdf(opts) {
 
 export async function renderCertificateCanvas({
   winnerName = 'Winner',
+  mobile = '',
   ticketCode = 'KL-000000',
   winningAmount = 'Prize Confirmed',
   drawDate = '',
@@ -440,19 +477,16 @@ export async function renderCertificateCanvas({
   ctx.beginPath();
   ctx.roundRect(56, 290, 275, 340, 18);
   ctx.clip();
-  // Sky
   const sky = ctx.createLinearGradient(0, 290, 0, 500);
   sky.addColorStop(0, '#9bd5f3');
   sky.addColorStop(1, '#fff2c9');
   ctx.fillStyle = sky;
   ctx.fillRect(56, 290, 275, 220);
-  // Water
   const water = ctx.createLinearGradient(0, 495, 0, 630);
   water.addColorStop(0, '#2c7e74');
   water.addColorStop(1, '#0b3e36');
   ctx.fillStyle = water;
   ctx.fillRect(56, 495, 275, 135);
-  // Subtle water ripples
   ctx.strokeStyle = 'rgba(255,235,160,0.45)';
   ctx.lineWidth = 2;
   for (let r = 0; r < 6; r++) {
@@ -461,7 +495,6 @@ export async function renderCertificateCanvas({
     ctx.lineTo(290 - r * 12, 520 + r * 16);
     ctx.stroke();
   }
-  // Palm tree silhouette
   ctx.strokeStyle = '#3b2c1a';
   ctx.lineWidth = 9;
   ctx.beginPath();
@@ -476,7 +509,6 @@ export async function renderCertificateCanvas({
     ctx.quadraticCurveTo(128 + dx * 0.6, 342 + dy * 0.6 - 12, 128 + dx, 342 + dy);
     ctx.stroke();
   }
-  // Houseboat
   ctx.fillStyle = '#5c3312';
   ctx.beginPath();
   ctx.moveTo(106, 488);
@@ -597,42 +629,44 @@ export async function renderCertificateCanvas({
   // "This is to Certify that"
   ctx.fillStyle = '#153466';
   ctx.font = 'italic bold 36px Georgia, serif';
-  ctx.fillText('This is to Certify that', W / 2, 356);
+  ctx.fillText('This is to Certify that', W / 2, 354);
   ctx.strokeStyle = '#c8961c';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(395, 344);
-  ctx.lineTo(490, 344);
-  ctx.moveTo(W - 490, 344);
-  ctx.lineTo(W - 395, 344);
+  ctx.moveTo(395, 342);
+  ctx.lineTo(490, 342);
+  ctx.moveTo(W - 490, 342);
+  ctx.lineTo(W - 395, 342);
   ctx.stroke();
 
-  // Dynamic Certificate Details Grid
+  // Dynamic Certificate Details Grid (Full Name, Mobile Number, Ticket Number, Winning Amount, Draw Date)
   const leftX = 368;
-  const colonX = 640;
-  const valX = 668;
+  const colonX = 650;
+  const valX = 678;
   const rows = [
-    ['Winner Name', winnerName || 'Winner', '#0b2561', 42],
-    ['Ticket Number', ticketCode || '—', '#0b2561', 42],
-    ['Winning Amount', winningAmount || 'Prize Confirmed', '#c81d1d', 44],
-    ['Draw Date', formatDateDisplay(drawDate), '#0b2561', 36],
+    ['Winner Name', winnerName || 'Winner', '#0b2561', 38],
+    ['Mobile Number', mobile || '—', '#0b2561', 34],
+    ['Ticket Number', ticketCode || '—', '#0b2561', 38],
+    ['Winning Amount', winningAmount || 'Prize Confirmed', '#c81d1d', 40],
+    ['Draw Date', formatDateDisplay(drawDate), '#0b2561', 34],
   ];
 
   ctx.textAlign = 'left';
   rows.forEach(([label, value, color, size], i) => {
-    const y = 426 + i * 64;
+    const y = 414 + i * 56;
     ctx.fillStyle = '#122640';
-    ctx.font = 'bold 31px Georgia, serif';
+    ctx.font = 'bold 28px Georgia, serif';
     ctx.fillText(label, leftX, y);
     ctx.fillText(':', colonX, y);
     ctx.fillStyle = color;
     const text = String(value);
-    const adjSize = text.length > 22 ? Math.max(24, size - 12) : text.length > 15 ? size - 6 : size;
+    const adjSize = text.length > 22 ? Math.max(22, size - 12) : text.length > 16 ? size - 6 : size;
     ctx.font = `bold ${adjSize}px Georgia, serif`;
     ctx.fillText(text, valX, y);
   });
 
-  // Right Gold Winner Medal Badge
+  // Right Gold Winner Medal Badge (DYNAMICALLY matches admin-set prize e.g. "20" / "LAKHS")
+  const badge = parsePrizeBadge(winningAmount);
   ctx.save();
   ctx.translate(1222, 480);
   // Red medal ribbons
@@ -670,14 +704,15 @@ export async function renderCertificateCanvas({
   ctx.textAlign = 'center';
   ctx.fillStyle = '#5a3a00';
   ctx.font = 'bold 28px Georgia, serif';
-  ctx.fillText('♛', 0, -54);
-  const badgeText = String(winningAmount || 'PRIZE').replace(/\/-$/, '').trim();
+  ctx.fillText('♛', 0, -56);
+
   ctx.fillStyle = '#2d1c00';
-  ctx.font = badgeText.length > 10 ? 'bold 24px Georgia, serif' : 'bold 30px Georgia, serif';
-  ctx.fillText(badgeText.slice(0, 13), 0, -6);
-  ctx.fillStyle = '#593b00';
-  ctx.font = 'bold 16px Arial, sans-serif';
-  ctx.fillText('OFFICIAL PRIZE', 0, 22);
+  ctx.font = badge.top.length > 5 ? 'bold 34px Georgia, serif' : 'bold 52px Georgia, serif';
+  ctx.fillText(badge.top, 0, -6);
+
+  ctx.fillStyle = '#4a3000';
+  ctx.font = 'bold 22px Arial, sans-serif';
+  ctx.fillText(badge.bottom, 0, 22);
 
   // Red "WINNER" banner across medal
   ctx.fillStyle = '#b91212';
@@ -695,12 +730,12 @@ export async function renderCertificateCanvas({
   // Festive "Congratulations!" script
   ctx.textAlign = 'center';
   ctx.fillStyle = '#c81616';
-  ctx.font = 'italic bold 78px Georgia, serif';
-  ctx.fillText('★  Congratulations!  ★', W / 2, 718);
+  ctx.font = 'italic bold 76px Georgia, serif';
+  ctx.fillText('★  Congratulations!  ★', W / 2, 722);
 
   ctx.fillStyle = '#122640';
-  ctx.font = 'italic bold 28px Georgia, serif';
-  ctx.fillText(`for winning the ${collectionName}.`, W / 2, 760);
+  ctx.font = 'italic bold 26px Georgia, serif';
+  ctx.fillText(`for winning the ${collectionName}.`, W / 2, 762);
   ctx.fillText('May this win bring happiness and prosperity.', W / 2, 796);
 
   // Bottom bar: Left label, Center scannable QR, Right authorized signature
@@ -712,7 +747,7 @@ export async function renderCertificateCanvas({
   ctx.fillStyle = '#4e5951';
   ctx.fillText('Verified Winner Record', 148, 868);
 
-  // Scannable QR Code linking to /verify-ticket
+  // Scannable QR Code (no caption)
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(W / 2 - 46, 804, 92, 92);
   ctx.drawImage(qrImg, W / 2 - 44, 806, 88, 88);

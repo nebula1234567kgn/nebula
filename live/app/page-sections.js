@@ -67,8 +67,8 @@ function MobileResultChecker(){
     <div className="winner-congrats-foot">
      <span>{t.collection_name} · Draw date: {String(t.result.draw_date).slice(0,10)}</span>
      <div style={{display:'flex',flexWrap:'wrap',gap:'8px'}}>
-      <button type="button" className="winner-congrats-link" onClick={()=>downloadCertificatePdf({winnerName:t.result.winner_name||t.holder_name||'Winner',ticketCode:t.ticket_code,winningAmount:t.result.prize_label||'Prize Confirmed',drawDate:t.result.draw_date,collectionName:t.result.title||t.collection_name||'Kerala Lottery',bookingId:t.booking_id||''})}>↓ Certificate (PDF)</button>
-      <button type="button" className="winner-congrats-link" onClick={()=>downloadCertificatePng({winnerName:t.result.winner_name||t.holder_name||'Winner',ticketCode:t.ticket_code,winningAmount:t.result.prize_label||'Prize Confirmed',drawDate:t.result.draw_date,collectionName:t.result.title||t.collection_name||'Kerala Lottery',bookingId:t.booking_id||''})}>↓ Certificate (PNG)</button>
+      <button type="button" className="winner-congrats-link" onClick={()=>downloadCertificatePdf({winnerName:t.result.winner_name||t.holder_name||'Winner',mobile:data.phone,ticketCode:t.ticket_code,winningAmount:t.result.prize_label||'Prize Confirmed',drawDate:t.result.draw_date,collectionName:t.result.title||t.collection_name||'Kerala Lottery',bookingId:t.booking_id||''})}>↓ Certificate (PDF)</button>
+      <button type="button" className="winner-congrats-link" onClick={()=>downloadCertificatePng({winnerName:t.result.winner_name||t.holder_name||'Winner',mobile:data.phone,ticketCode:t.ticket_code,winningAmount:t.result.prize_label||'Prize Confirmed',drawDate:t.result.draw_date,collectionName:t.result.title||t.collection_name||'Kerala Lottery',bookingId:t.booking_id||''})}>↓ Certificate (PNG)</button>
       <a href={'/verify-ticket?code='+encodeURIComponent(t.ticket_code)+(t.booking_id?'&ref='+encodeURIComponent(t.booking_id):'')} className="winner-congrats-link">Verify QR →</a>
      </div>
     </div>
