@@ -415,3 +415,91 @@ body:has(.booking-total) .whatsapp-float{bottom:92px}
   .winner-congrats-banner{padding:16px}
   .winner-congrats-grid{grid-template-columns:1fr;gap:8px}
 }
+
+
+/* Enhanced luxury styling for Winner Congrats Banner */
+.winner-congrats-banner{
+  position:relative;
+  overflow:hidden;
+  padding:24px;
+  border-radius:18px;
+  background:radial-gradient(circle at 85% 18%,rgba(245,215,110,.26) 0%,transparent 48%),linear-gradient(135deg,#032f20 0%,#085a3d 48%,#053020 100%);
+  border:2.5px solid #ecc654;
+  box-shadow:0 18px 38px rgba(3,47,32,.38),0 0 0 1px rgba(255,232,148,.35) inset;
+}
+.winner-congrats-confetti{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background-image:
+    radial-gradient(circle,#f5d76e 2px,transparent 2.5px),
+    radial-gradient(circle,#ffffff 1.5px,transparent 2px),
+    radial-gradient(circle,#3dff8f 1.5px,transparent 2px);
+  background-size:90px 90px,130px 130px,110px 110px;
+  background-position:0 0,35px 45px,65px 20px;
+  opacity:.18;
+}
+.winner-congrats-top,.winner-congrats-hero,.winner-congrats-grid,.winner-congrats-foot{
+  position:relative;
+  z-index:1;
+}
+.winner-congrats-hero{
+  display:flex;
+  align-items:center;
+  gap:16px;
+  margin:10px 0 16px;
+}
+.winner-trophy{
+  width:64px;
+  height:64px;
+  flex-shrink:0;
+  display:grid;
+  place-items:center;
+  font-size:32px;
+  border-radius:18px;
+  background:linear-gradient(145deg,rgba(245,215,110,.28),rgba(217,165,32,.14));
+  border:1.5px solid rgba(245,215,110,.7);
+  box-shadow:0 8px 20px rgba(0,0,0,.22),0 0 18px rgba(245,215,110,.28);
+  animation:winner-float 2.8s ease-in-out infinite;
+}
+@keyframes winner-float{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-4px)}
+}
+.winner-congrats-kicker{
+  margin:0 0 4px;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.14em;
+  color:#8ff5be;
+}
+.winner-congrats-prize{
+  margin:6px 0 0;
+  font-size:clamp(20px,4vw,26px);
+  font-weight:900;
+  background:linear-gradient(90deg,#fff3b8,#f5d76e,#e2a91b);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  letter-spacing:.01em;
+}
+.winner-congrats-grid{
+  padding:14px 16px;
+  border-radius:14px;
+  background:rgba(0,0,0,.24);
+  border:1.5px dashed rgba(245,215,110,.6);
+}
+.winner-congrats-link{
+  padding:10px 18px;
+  border-radius:999px;
+  background:linear-gradient(135deg,#f7dc79,#d9a520);
+  box-shadow:0 6px 16px rgba(217,165,32,.35);
+}
+@media(prefers-reduced-motion:reduce){
+  .winner-trophy{animation:none}
+}
+@media(max-width:640px){
+  .winner-congrats-banner{padding:18px 16px}
+  .winner-congrats-hero{gap:12px}
+  .winner-trophy{width:52px;height:52px;font-size:26px;border-radius:14px}
+}

@@ -31,12 +31,19 @@ function MobileResultChecker(){
   {data&&data.tickets.length>0&&<div style={{marginTop:'16px',display:'grid',gap:'10px'}}>
    {!data.results_released_today&&<p style={{margin:0,padding:'10px 12px',borderRadius:'8px',background:'#fff6d8',color:'#6b4b00',fontSize:'13px',fontWeight:600}}>◷ Today&apos;s results will be announced at <strong>{data.release_time_label||'2:00 PM IST'}</strong>. Please check again after 2:00 PM IST.</p>}
    {data.tickets.map((t,i)=>t.won?<article key={`${t.ticket_code}-${i}`} className="winner-congrats-banner" role="region" aria-label="Winning Ticket Congratulations">
+    <div className="winner-congrats-confetti" aria-hidden="true"/>
     <div className="winner-congrats-top">
-     <span className="winner-congrats-badge">★ CONGRATS!</span>
+     <span className="winner-congrats-badge">★ CONGRATS · WINNER</span>
      <span className="winner-congrats-draw">{t.result.title}</span>
     </div>
-    <h4 className="winner-congrats-title">Congratulations, {t.result.winner_name||t.holder_name||'Winner'}!</h4>
-    <p className="winner-congrats-prize">{t.result.prize_label?`Winning Prize: ${t.result.prize_label}`:'Winning Ticket Confirmed'}</p>
+    <div className="winner-congrats-hero">
+     <div className="winner-trophy" aria-hidden="true">🏆</div>
+     <div>
+      <p className="winner-congrats-kicker">OFFICIAL RESULT DECLARED</p>
+      <h4 className="winner-congrats-title">Congratulations, {t.result.winner_name||t.holder_name||'Winner'}!</h4>
+      <p className="winner-congrats-prize">{t.result.prize_label?`${t.result.prize_label}`:'Winning Ticket Confirmed'}</p>
+     </div>
+    </div>
     <dl className="winner-congrats-grid">
      <div><dt>FULL NAME</dt><dd>{t.result.winner_name||t.holder_name||'—'}</dd></div>
      <div><dt>MOBILE NUMBER</dt><dd>{data.phone}</dd></div>
