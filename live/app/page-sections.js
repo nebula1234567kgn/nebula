@@ -72,6 +72,9 @@ export function MobileResultChecker(){
       <a href={'/verify-ticket?code='+encodeURIComponent(t.ticket_code)+(t.booking_id?'&ref='+encodeURIComponent(t.booking_id):'')} className="winner-congrats-link">Verify QR →</a>
      </div>
     </div>
+    <p style={{margin:'12px 0 0',fontSize:'11.5px',lineHeight:1.45,color:'rgba(255,248,225,.9)',borderTop:'1px dashed rgba(242,202,82,.45)',paddingTop:'8px'}}>
+     <strong>Tax &amp; Claim Notice:</strong> Under Section 194B of the Income Tax Act, 1961, applicable TDS on eligible prizes exceeding ₹10,000 is deducted at source prior to disbursement. No upfront payment or GST is required from the winner.
+    </p>
    </article>:<article key={`${t.ticket_code}-${i}`} className="result-ticket-card">
     <div className="result-ticket-card-head">
      <div>

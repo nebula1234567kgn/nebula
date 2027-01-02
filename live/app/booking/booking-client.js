@@ -788,7 +788,7 @@ export default function BookingClient() {
               />
             </label>
             <p style={{ fontSize: '12px', color: '#4f5d50', margin: '4px 0 10px' }}>
-              Your ticket is issued automatically when your unique screenshot and Transaction / UTR ID match. Repeated UTRs or screenshots are ignored immediately.
+              Your screenshot and Transaction / UTR ID are scanned for an exact match, amount, and uniqueness. Repeated UTRs or screenshots are blocked immediately, and final ticket confirmation completes after bank/admin verification.
             </p>
             {formError && (
               <p className="dash-error" role="alert">

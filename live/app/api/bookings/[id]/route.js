@@ -69,12 +69,12 @@ export async function POST(request, { params }) {
       }
       const otherPaid = await client.query(
         `SELECT pr.booking_id FROM payment_records pr JOIN bookings ob ON ob.id=pr.booking_id
-         WHERE upper(pr.reference)=upper($1) AND ob.user_id<>$2 AND ob.payment_status <> 'disabled' LIMIT 1`,
+         WHERE upper(pr.reference)=upper($1) AND ob.user_id<>$2 LIMIT 1`,
         [reference.trim(), b.user_id]
       );
       if (otherPaid.rows.length > 0) {
         await client.query('ROLLBACK');
-        return Response.json({ error: 'Fraud check failed: this Transaction / UTR ID was already confirmed for another customer.' }, { status: 409 });
+        return Response.json({ error: 'Fraud check failed: this Transaction / UTR ID was already confirmed or blacklisted for another customer.' }, { status: 409 });
       }
     }
 
