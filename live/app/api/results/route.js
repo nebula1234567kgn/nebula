@@ -28,7 +28,8 @@ export async function GET(request) {
         return Response.json({ error: 'Organizer access required' }, { status: 403 });
       }
       const { rows } = await db().query(
-        `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, event_id, is_published, published_by, published_at
+        `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, event_id, is_published, published_by, published_at,
+                (((draw_date::timestamp + interval '14 hours') AT TIME ZONE 'Asia/Kolkata') <= clock_timestamp()) AS release_reached
          FROM draw_results ORDER BY (published_by = 'system-rotation') ASC, draw_date DESC, published_at DESC LIMIT 300`
       );
       return Response.json({ results: rows }, { headers: { 'Cache-Control': 'private, no-store' } });

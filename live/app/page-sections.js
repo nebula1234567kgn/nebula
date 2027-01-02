@@ -17,25 +17,42 @@ function MobileResultChecker(){
  }
  return <div className="quick-track">
   <h3>Check Ticket &amp; Result by Mobile Number</h3>
-  <p>Enter the 10-digit mobile number used during booking — no login required.</p>
+  <p>Enter the 10-digit mobile number used during booking — no login required. Daily results are announced at <strong>2:00 PM IST</strong>.</p>
   <form onSubmit={check}>
    <label htmlFor="track-phone">Mobile number</label>
    <div>
     <input id="track-phone" type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Enter 10-digit Mobile Number (e.g. 9845000000)" required/>
     <button className="button button-dark" disabled={loading}>{loading?'CHECKING…':'CHECK RESULT →'}</button>
    </div>
-   <small>Instant lookup across your booked tickets and published draw results.</small>
+   <small>Results appear only after 2:00 PM IST on draw day and only for your booked mobile number.</small>
   </form>
   {error&&<p className="inline-error" role="alert" style={{marginTop:'12px'}}>{error}</p>}
   {data&&data.tickets.length===0&&<p style={{marginTop:'14px',fontWeight:600}}>No ticket bookings found for {data.phone}.</p>}
   {data&&data.tickets.length>0&&<div style={{marginTop:'16px',display:'grid',gap:'10px'}}>
-   {data.tickets.map((t,i)=><div key={`${t.ticket_code}-${i}`} style={{padding:'12px 14px',border:'1px solid #d4dbcf',borderRadius:'10px',background:t.won?'#e8f6e8':'#fffdf8'}}>
+   {!data.results_released_today&&<p style={{margin:0,padding:'10px 12px',borderRadius:'8px',background:'#fff6d8',color:'#6b4b00',fontSize:'13px',fontWeight:600}}>◷ Today&apos;s results will be announced at <strong>{data.release_time_label||'2:00 PM IST'}</strong>. Please check again after 2:00 PM IST.</p>}
+   {data.tickets.map((t,i)=>t.won?<article key={`${t.ticket_code}-${i}`} className="winner-congrats-banner" role="region" aria-label="Winning Ticket Congratulations">
+    <div className="winner-congrats-top">
+     <span className="winner-congrats-badge">★ CONGRATS!</span>
+     <span className="winner-congrats-draw">{t.result.title}</span>
+    </div>
+    <h4 className="winner-congrats-title">Congratulations, {t.result.winner_name||t.holder_name||'Winner'}!</h4>
+    <p className="winner-congrats-prize">{t.result.prize_label?`Winning Prize: ${t.result.prize_label}`:'Winning Ticket Confirmed'}</p>
+    <dl className="winner-congrats-grid">
+     <div><dt>FULL NAME</dt><dd>{t.result.winner_name||t.holder_name||'—'}</dd></div>
+     <div><dt>MOBILE NUMBER</dt><dd>{data.phone}</dd></div>
+     <div><dt>TICKET NUMBER</dt><dd className="winner-ticket-code">{t.ticket_code}</dd></div>
+    </dl>
+    <div className="winner-congrats-foot">
+     <span>{t.collection_name} · Draw date: {String(t.result.draw_date).slice(0,10)}</span>
+     <a href={'/result/'+encodeURIComponent(t.result.id)} className="winner-congrats-link">View Official Result →</a>
+    </div>
+   </article>:<div key={`${t.ticket_code}-${i}`} style={{padding:'12px 14px',border:'1px solid #d4dbcf',borderRadius:'10px',background:'#fffdf8'}}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:'8px'}}>
      <strong style={{fontSize:'18px'}}>{t.ticket_code}</strong>
-     <span className="dash-badge">{t.won?'WINNER':t.payment_status.toUpperCase()}</span>
+     <span className="dash-badge">{t.pending_announcement?'PENDING 2 PM IST':t.payment_status.toUpperCase()}</span>
     </div>
     <p style={{margin:'4px 0',fontSize:'13px'}}>{t.collection_name} · ₹{(Number(t.amount_paise||0)/100).toFixed(2)} · Booked {new Date(t.booked_at).toLocaleDateString()}</p>
-    {t.won?<p style={{margin:'6px 0 0',fontWeight:700,color:'#075239'}}>★ Congratulations! {t.result.prize_label||'Winning ticket'} ({t.result.title}) — <a href={'/result/'+encodeURIComponent(t.result.id)}>View official result →</a></p>:<p style={{margin:'4px 0 0',fontSize:'12px',color:'#5a655c'}}>{t.payment_status==='paid'?'Ticket active · no winning match published for this number yet.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting verification.':'Pending payment · complete payment to activate ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}</p>}
+    <p style={{margin:'4px 0 0',fontSize:'12px',color:'#5a655c'}}>{t.pending_announcement?'Results are announced at 2:00 PM IST. Check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket active · no winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting verification.':'Pending payment · complete payment to activate ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}</p>
    </div>)}
   </div>}
  </div>;

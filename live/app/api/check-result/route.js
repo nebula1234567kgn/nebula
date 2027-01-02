@@ -4,6 +4,16 @@ export const dynamic = 'force-dynamic';
 const privateHeaders = { 'Cache-Control': 'no-store' };
 const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
 
+function getIstScheduleInfo() {
+  const now = new Date();
+  const istNow = new Date(now.getTime() + 330 * 60 * 1000);
+  const istHour = istNow.getUTCHours();
+  const istMinute = istNow.getUTCMinutes();
+  const todayIst = istNow.toISOString().slice(0, 10);
+  const isAfter2pmIst = istHour > 14 || (istHour === 14 && istMinute >= 0);
+  return { todayIst, isAfter2pmIst };
+}
+
 export async function GET(request) {
   try {
     const url = new URL(request.url);
@@ -14,12 +24,17 @@ export async function GET(request) {
 
     await db().query('SELECT expire_unpaid_reservations()');
 
+    const { todayIst, isAfter2pmIst } = getIstScheduleInfo();
+
+    // Only match admin-declared results (never system-rotation) that are published
+    // AND whose draw_date 2:00 PM IST release time has been reached.
     const { rows: tickets } = await db().query(
       `SELECT
          t.code AS ticket_code,
          e.name AS collection_name,
          e.starts_at AS draw_at,
          b.amount_paise,
+         b.student_name AS holder_name,
          b.payment_status,
          b.expired_at,
          (b.receipt_type IS NOT NULL OR b.transaction_id IS NOT NULL) AS payment_submitted,
@@ -37,7 +52,9 @@ export async function GET(request) {
          SELECT id, title, draw_date, winning_number, prize_label, winner_name
          FROM draw_results dr
          WHERE dr.is_published = true
+           AND dr.published_by <> 'system-rotation'
            AND upper(dr.winning_number) = upper(t.code)
+           AND ((dr.draw_date::timestamp + interval '14 hours') AT TIME ZONE 'Asia/Kolkata') <= clock_timestamp()
          ORDER BY dr.draw_date DESC, dr.published_at DESC
          LIMIT 1
        ) r ON true
@@ -50,8 +67,12 @@ export async function GET(request) {
     const results = tickets.map(row => {
       const status = row.expired_at ? 'expired' : row.payment_status;
       const won = Boolean(row.result_id) && status === 'paid';
+      // Do not leak whether a scheduled result exists before 2:00 PM IST.
+      // Simply indicate that today's results are announced at 2:00 PM IST.
+      const pendingAnnouncement = status === 'paid' && !won && !isAfter2pmIst;
       return {
         ticket_code: row.ticket_code,
+        holder_name: row.holder_name || '',
         collection_name: row.collection_name,
         draw_at: row.draw_at,
         amount_paise: row.amount_paise,
@@ -59,19 +80,27 @@ export async function GET(request) {
         payment_submitted: row.payment_submitted,
         booked_at: row.booked_at,
         won,
-        result: row.result_id
+        pending_announcement: pendingAnnouncement,
+        result: won
           ? {
               id: row.result_id,
               title: row.result_title,
               draw_date: row.result_date,
               winning_number: row.result_winning_number,
-              prize_label: row.result_prize_label,
+              prize_label: row.result_prize_label || '',
+              winner_name: row.result_winner_name || row.holder_name || '',
             }
           : null,
       };
     });
 
-    return json({ phone, tickets: results });
+    return json({
+      phone,
+      today_ist: todayIst,
+      results_released_today: isAfter2pmIst,
+      release_time_label: '2:00 PM IST',
+      tickets: results,
+    });
   } catch (error) {
     console.error('Public result check failed', error);
     return json({ error: 'Result check service is currently unavailable.' }, 503);
