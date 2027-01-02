@@ -42,7 +42,7 @@ export default function BookingClient() {
   const [transactionId, setTransactionId] = useState('');
   const [receiptFile, setReceiptFile] = useState(null);
   const [receiptPreview, setReceiptPreview] = useState('');
-  const [paymentConfig, setPaymentConfig] = useState({ upiId: 'financialconsultant393@okaxis', upiQrUrl: '/payment-qr.jpeg' });
+  const [paymentConfig, setPaymentConfig] = useState({ upiId: '7828707526@ptaxis', upiQrUrl: '/payment-qr.jpeg?v=2' });
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const detailsDialog = useRef(null);
@@ -222,7 +222,7 @@ export default function BookingClient() {
   }
 
   const reservedTotalPaise = reservedBookings.reduce((sum, b) => sum + Number(b.amount_paise || 0), 0);
-  const activeUpiId = paymentConfig.upiId || 'financialconsultant393@okaxis';
+  const activeUpiId = paymentConfig.upiId || '7828707526@ptaxis';
   const upiAmount = (reservedTotalPaise / 100).toFixed(2);
   const upiNote = reservedBookings.map(b => b.code).join(',').slice(0, 50) || 'Kerala Lottery';
   const upiQuery = `pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent('Kerala Lottery')}&am=${upiAmount}&cu=INR&tn=${encodeURIComponent(upiNote)}`;
