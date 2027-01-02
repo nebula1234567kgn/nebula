@@ -31,6 +31,7 @@ export async function GET(request) {
     // AND whose draw_date 2:00 PM IST release time has been reached.
     const { rows: tickets } = await db().query(
       `SELECT
+         b.id AS booking_id,
          t.code AS ticket_code,
          e.name AS collection_name,
          e.starts_at AS draw_at,
@@ -75,6 +76,7 @@ export async function GET(request) {
       // Simply indicate that today's results are announced at 2:00 PM IST.
       const pendingAnnouncement = status === 'paid' && !won && !resultExpired && !isAfter2pmIst;
       return {
+        booking_id: row.booking_id,
         ticket_code: row.ticket_code,
         holder_name: row.holder_name || '',
         collection_name: row.collection_name,

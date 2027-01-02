@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { downloadTicketPng } from '../../lib/download-ticket';
+import { downloadTicketPng, downloadTicketPdf } from '../../lib/download-ticket';
 
 const draftKey = 'lottery-booking-draft';
 
@@ -688,6 +688,23 @@ export default function BookingClient() {
             <button
               type="button"
               className="button checkout-primary"
+              onClick={() => downloadTicketPdf({
+                codes: reservedBookings.map(b => b.code),
+                collectionName: reservedBookings[0]?.event_name || current?.name || 'Kerala Lottery',
+                name: submittedDetails?.name || '',
+                mobile: submittedDetails?.mobile || '',
+                location: `${submittedDetails?.city || ''}, ${submittedDetails?.state || ''} - ${submittedDetails?.pincode || ''}`.trim(),
+                amount: upiAmount,
+                reference: transactionId,
+                status: transactionId ? 'PAYMENT SUBMITTED' : 'RESERVED',
+                bookingId: reservedBookings[0]?.id || '',
+              })}
+            >
+              ↓ Download Ticket (PDF)
+            </button>
+            <button
+              type="button"
+              className="checkout-back"
               onClick={() => downloadTicketPng({
                 codes: reservedBookings.map(b => b.code),
                 collectionName: reservedBookings[0]?.event_name || current?.name || 'Kerala Lottery',
@@ -700,7 +717,7 @@ export default function BookingClient() {
                 bookingId: reservedBookings[0]?.id || '',
               })}
             >
-              ↓ Download Ticket (PNG)
+              ↓ Download Ticket (PNG Image)
             </button>
             <button type="button" className="checkout-back" onClick={() => window.print()}>
               Print / Save PDF

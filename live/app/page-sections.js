@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import {createAuthClient} from '@neon/auth/next';
+import {downloadTicketPng,downloadTicketPdf,downloadCertificatePng,downloadCertificatePdf} from '../lib/download-ticket';
 const auth=createAuthClient();
 function useResults(){const [rows,setRows]=useState(null),[error,setError]=useState(''),[preview,setPreview]=useState(false);useEffect(()=>{const controller=new AbortController();fetch('/api/results',{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);setRows(d.results);setPreview(!!d.preview)}).catch(e=>{if(e.name!=='AbortError')setError(e.message)});return()=>controller.abort()},[]);return {rows,error,preview}}
 function MobileResultChecker(){
@@ -51,7 +52,11 @@ function MobileResultChecker(){
     </dl>
     <div className="winner-congrats-foot">
      <span>{t.collection_name} · Draw date: {String(t.result.draw_date).slice(0,10)}</span>
-     <a href={'/result/'+encodeURIComponent(t.result.id)} className="winner-congrats-link">View Official Result →</a>
+     <div style={{display:'flex',flexWrap:'wrap',gap:'8px'}}>
+      <button type="button" className="winner-congrats-link" onClick={()=>downloadCertificatePdf({winnerName:t.result.winner_name||t.holder_name||'Winner',ticketCode:t.ticket_code,winningAmount:t.result.prize_label||'Prize Confirmed',drawDate:t.result.draw_date,collectionName:t.result.title||t.collection_name||'Kerala Lottery',bookingId:t.booking_id||''})}>↓ Certificate (PDF)</button>
+      <button type="button" className="winner-congrats-link" onClick={()=>downloadCertificatePng({winnerName:t.result.winner_name||t.holder_name||'Winner',ticketCode:t.ticket_code,winningAmount:t.result.prize_label||'Prize Confirmed',drawDate:t.result.draw_date,collectionName:t.result.title||t.collection_name||'Kerala Lottery',bookingId:t.booking_id||''})}>↓ Certificate (PNG)</button>
+      <a href={'/verify-ticket?code='+encodeURIComponent(t.ticket_code)+(t.booking_id?'&ref='+encodeURIComponent(t.booking_id):'')} className="winner-congrats-link">Verify QR →</a>
+     </div>
     </div>
    </article>:<div key={`${t.ticket_code}-${i}`} style={{padding:'12px 14px',border:'1px solid #d4dbcf',borderRadius:'10px',background:'#fffdf8'}}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:'8px'}}>
@@ -60,6 +65,10 @@ function MobileResultChecker(){
     </div>
     <p style={{margin:'4px 0',fontSize:'13px'}}>{t.collection_name} · ₹{(Number(t.amount_paise||0)/100).toFixed(2)} · Booked {new Date(t.booked_at).toLocaleDateString()}</p>
     <p style={{margin:'4px 0 0',fontSize:'12px',color:'#5a655c'}}>{t.result_expired?'Expired — results older than 7 days are automatically removed.':t.pending_announcement?'Results are announced at 2:00 PM IST. Check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket active · no winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting verification.':'Pending payment · complete payment to activate ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}</p>
+    <div style={{display:'flex',flexWrap:'wrap',gap:'8px',marginTop:'8px'}}>
+     <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPdf({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Ticket (PDF)</button>
+     <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPng({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Ticket (PNG)</button>
+    </div>
    </div>)}
   </div>}
  </div>;
