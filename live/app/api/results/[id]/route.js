@@ -8,15 +8,20 @@ export async function GET(request, { params }) {
   try {
     const { id } = await params;
     if (!uuidRe.test(id)) return Response.json({ error: 'Result not found.' }, { status: 404 });
+    await db().query('SELECT purge_old_draw_results()').catch(() => {});
     const { rows } = await db().query(
       `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, published_by, is_published, published_at,
-              (((draw_date::timestamp + interval '14 hours') AT TIME ZONE 'Asia/Kolkata') <= clock_timestamp()) AS release_reached
+              (((draw_date::timestamp + interval '14 hours') AT TIME ZONE 'Asia/Kolkata') <= clock_timestamp()) AS release_reached,
+              (draw_date >= (CURRENT_DATE - 7)) AS within_retention
        FROM draw_results WHERE id::text = $1 AND is_published = true`,
       [id]
     );
     const row = rows[0];
-    if (!row) return Response.json({ error: 'Result not found.' }, { status: 404 });
+    if (!row) return Response.json({ error: 'Expired — this result is no longer available.' }, { status: 404 });
     if (row.published_by !== 'system-rotation') {
+      if (!row.within_retention) {
+        return Response.json({ error: 'Expired' }, { status: 410 });
+      }
       const me = await identity(auth);
       const isStaff = me && ['admin', 'superadmin'].includes(me.role);
       if (!isStaff) {
@@ -31,7 +36,7 @@ export async function GET(request, { params }) {
         if (!own.rows.length) return Response.json({ error: 'Result not found.' }, { status: 404 });
       }
     }
-    const { published_by, is_published, release_reached, ...publicRow } = row;
+    const { published_by, is_published, release_reached, within_retention, ...publicRow } = row;
     return Response.json({ result: publicRow });
   } catch (e) {
     console.error('Result unavailable', e);

@@ -27,10 +27,13 @@ export async function GET(request) {
       if (!me || !['admin', 'superadmin'].includes(me.role)) {
         return Response.json({ error: 'Organizer access required' }, { status: 403 });
       }
+      await db().query('SELECT purge_old_draw_results()').catch(() => {});
       const { rows } = await db().query(
         `SELECT id, title, draw_date, winning_number, winner_name, details, prize_label, event_id, is_published, published_by, published_at,
                 (((draw_date::timestamp + interval '14 hours') AT TIME ZONE 'Asia/Kolkata') <= clock_timestamp()) AS release_reached
-         FROM draw_results ORDER BY (published_by = 'system-rotation') ASC, draw_date DESC, published_at DESC LIMIT 300`
+         FROM draw_results
+         WHERE published_by = 'system-rotation' OR draw_date >= (CURRENT_DATE - 7)
+         ORDER BY (published_by = 'system-rotation') ASC, draw_date DESC, published_at DESC LIMIT 300`
       );
       return Response.json({ results: rows }, { headers: { 'Cache-Control': 'private, no-store' } });
     }

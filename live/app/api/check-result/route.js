@@ -23,6 +23,7 @@ export async function GET(request) {
     }
 
     await db().query('SELECT expire_unpaid_reservations()');
+    await db().query('SELECT purge_old_draw_results()').catch(() => {});
 
     const { todayIst, isAfter2pmIst } = getIstScheduleInfo();
 
@@ -54,6 +55,7 @@ export async function GET(request) {
          WHERE dr.is_published = true
            AND dr.published_by <> 'system-rotation'
            AND upper(dr.winning_number) = upper(t.code)
+           AND dr.draw_date >= (CURRENT_DATE - 7)
            AND ((dr.draw_date::timestamp + interval '14 hours') AT TIME ZONE 'Asia/Kolkata') <= clock_timestamp()
          ORDER BY dr.draw_date DESC, dr.published_at DESC
          LIMIT 1
@@ -67,9 +69,11 @@ export async function GET(request) {
     const results = tickets.map(row => {
       const status = row.expired_at ? 'expired' : row.payment_status;
       const won = Boolean(row.result_id) && status === 'paid';
+      const bookedOlderThanWeek = row.booked_at && (Date.now() - new Date(row.booked_at).getTime() > 7 * 86400 * 1000);
+      const resultExpired = status === 'paid' && !won && Boolean(bookedOlderThanWeek);
       // Do not leak whether a scheduled result exists before 2:00 PM IST.
       // Simply indicate that today's results are announced at 2:00 PM IST.
-      const pendingAnnouncement = status === 'paid' && !won && !isAfter2pmIst;
+      const pendingAnnouncement = status === 'paid' && !won && !resultExpired && !isAfter2pmIst;
       return {
         ticket_code: row.ticket_code,
         holder_name: row.holder_name || '',
@@ -80,6 +84,7 @@ export async function GET(request) {
         payment_submitted: row.payment_submitted,
         booked_at: row.booked_at,
         won,
+        result_expired: resultExpired,
         pending_announcement: pendingAnnouncement,
         result: won
           ? {

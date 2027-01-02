@@ -56,10 +56,10 @@ function MobileResultChecker(){
    </article>:<div key={`${t.ticket_code}-${i}`} style={{padding:'12px 14px',border:'1px solid #d4dbcf',borderRadius:'10px',background:'#fffdf8'}}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:'8px'}}>
      <strong style={{fontSize:'18px'}}>{t.ticket_code}</strong>
-     <span className="dash-badge">{t.pending_announcement?'PENDING 2 PM IST':t.payment_status.toUpperCase()}</span>
+     <span className="dash-badge">{t.result_expired?'EXPIRED':t.pending_announcement?'PENDING 2 PM IST':t.payment_status.toUpperCase()}</span>
     </div>
     <p style={{margin:'4px 0',fontSize:'13px'}}>{t.collection_name} · ₹{(Number(t.amount_paise||0)/100).toFixed(2)} · Booked {new Date(t.booked_at).toLocaleDateString()}</p>
-    <p style={{margin:'4px 0 0',fontSize:'12px',color:'#5a655c'}}>{t.pending_announcement?'Results are announced at 2:00 PM IST. Check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket active · no winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting verification.':'Pending payment · complete payment to activate ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}</p>
+    <p style={{margin:'4px 0 0',fontSize:'12px',color:'#5a655c'}}>{t.result_expired?'Expired — results older than 7 days are automatically removed.':t.pending_announcement?'Results are announced at 2:00 PM IST. Check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket active · no winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting verification.':'Pending payment · complete payment to activate ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}</p>
    </div>)}
   </div>}
  </div>;
