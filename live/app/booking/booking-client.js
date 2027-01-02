@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { downloadTicketPng, downloadTicketPdf } from '../../lib/download-ticket';
+import { scanPaymentScreenshot } from '../../lib/client-ocr';
+import { analyzePaymentScreenshot } from '../../lib/payment-verifier';
 
 const draftKey = 'lottery-booking-draft';
 
@@ -42,6 +44,12 @@ export default function BookingClient() {
   const [transactionId, setTransactionId] = useState('');
   const [receiptFile, setReceiptFile] = useState(null);
   const [receiptPreview, setReceiptPreview] = useState('');
+  const [ocrScanning, setOcrScanning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrStatusMsg, setOcrStatusMsg] = useState('');
+  const [ocrText, setOcrText] = useState('');
+  const [receiptPhash, setReceiptPhash] = useState('');
+  const [paymentResult, setPaymentResult] = useState(null);
   const [paymentConfig, setPaymentConfig] = useState({ upiId: '7828707526@ptaxis', upiQrUrl: '/payment-qr.jpeg?v=2' });
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
@@ -66,7 +74,10 @@ export default function BookingClient() {
       .then(([cols, tix]) => {
         setCollections(cols);
         setAllTickets(tix);
-        if (cols.length > 0) setCollection(cols[0].id);
+        const requestedId = new URLSearchParams(window.location.search).get('collection');
+        const matchedCol = requestedId ? cols.find(c => c.id === requestedId) : null;
+        if (matchedCol) setCollection(matchedCol.id);
+        else if (cols.length > 0) setCollection(cols[0].id);
         const availableSet = new Set(tix.filter(t => t.status === 'available').map(t => t.code));
         setSelected(curr => {
           const filtered = curr.filter(code => availableSet.has(code));
@@ -149,6 +160,12 @@ export default function BookingClient() {
     setTransactionId('');
     setReceiptFile(null);
     setReceiptPreview('');
+    setOcrScanning(false);
+    setOcrProgress(0);
+    setOcrStatusMsg('');
+    setOcrText('');
+    setReceiptPhash('');
+    setPaymentResult(null);
     detailsDialog.current.showModal();
   }
 
@@ -193,6 +210,46 @@ export default function BookingClient() {
     }
   }
 
+  async function handleReceiptChange(e) {
+    const file = e.target.files?.[0] || null;
+    setReceiptFile(file);
+    setOcrText('');
+    setReceiptPhash('');
+    setOcrStatusMsg('');
+    setOcrProgress(0);
+    setFormError('');
+    if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setOcrStatusMsg('PDF selected — uploaded receipt will be checked manually.');
+      return;
+    }
+    setOcrScanning(true);
+    setOcrStatusMsg('Starting payment screenshot scanner…');
+    try {
+      const scan = await scanPaymentScreenshot(file, ({ status, progress }) => {
+        setOcrStatusMsg(status);
+        setOcrProgress(Math.round((progress || 0) * 100));
+      });
+      setOcrText(scan.text || '');
+      setReceiptPhash(scan.phash || '');
+      if (scan.text) {
+        const previewAnalysis = analyzePaymentScreenshot({
+          ocrText: scan.text,
+          enteredUtr: transactionId,
+          expectedAmount: reservedTotalPaise / 100,
+          expectedUpiId: activeUpiId,
+        });
+        if (!transactionId && previewAnalysis.detectedUtr) {
+          setTransactionId(previewAnalysis.detectedUtr);
+        }
+      }
+    } catch {
+      setOcrStatusMsg('Could not auto-read screenshot. Enter your UTR ID manually and submit.');
+    } finally {
+      setOcrScanning(false);
+    }
+  }
+
   async function submitPayment(event) {
     event.preventDefault();
     if (!reservedBookings.length) return;
@@ -201,9 +258,11 @@ export default function BookingClient() {
     try {
       const fd = new FormData();
       fd.append('bookingIds', JSON.stringify(reservedBookings.map(b => b.id)));
-      fd.append('transactionId', transactionId.trim());
+      fd.append('transactionId', transactionId.trim().toUpperCase());
       if (guestToken) fd.append('guestToken', guestToken);
       if (receiptFile) fd.append('receipt', receiptFile);
+      if (ocrText) fd.append('ocrText', ocrText);
+      if (receiptPhash) fd.append('receiptPhash', receiptPhash);
 
       const response = await fetch('/api/bookings/pay', {
         method: 'POST',
@@ -211,15 +270,30 @@ export default function BookingClient() {
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || 'Unable to submit payment.');
+      setPaymentResult(result);
       setCheckoutStep('ticket');
       setConfirmed(true);
-      setMessage('Payment submitted! Your ticket is shown below.');
+      setMessage(
+        result.autoVerified
+          ? 'Payment verified & ticket confirmed! Download your ticket below.'
+          : 'Payment submitted for verification. Your ticket is shown below.'
+      );
     } catch (error) {
       setFormError(error.message);
     } finally {
       setBusy(false);
     }
   }
+
+  const liveScanAnalysis =
+    checkoutStep === 'payment' && ocrText
+      ? analyzePaymentScreenshot({
+          ocrText,
+          enteredUtr: transactionId,
+          expectedAmount: reservedTotalPaise / 100,
+          expectedUpiId: paymentConfig.upiId || '7828707526@ptaxis',
+        })
+      : null;
 
   const reservedTotalPaise = reservedBookings.reduce((sum, b) => sum + Number(b.amount_paise || 0), 0);
   const activeUpiId = paymentConfig.upiId || '7828707526@ptaxis';
@@ -602,12 +676,29 @@ export default function BookingClient() {
                   ))}
                 </div>
               </div>
-              {paymentConfig.upiQrUrl ? (
-                <img src={paymentConfig.upiQrUrl} alt="UPI Payment QR Code" style={{ width: '200px', height: '200px', objectFit: 'contain', borderRadius: '8px' }} />
-              ) : qrDataUrl ? (
-                <img src={qrDataUrl} alt="UPI Payment QR Code" style={{ width: '200px', height: '200px', borderRadius: '8px' }} />
-              ) : null}
-              <small style={{ color: '#4f5d50' }}>Payable amount: ₹{upiAmount} · Held for 15 minutes</small>
+              <div style={{ position: 'relative', padding: '14px', borderRadius: '14px', background: '#fff', border: '2px solid #075239', boxShadow: '0 8px 22px rgba(7,82,57,.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', width: '100%', maxWidth: '280px' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '.08em', color: '#075239', textTransform: 'uppercase' }}>
+                  ● Official UPI Payment Scanner
+                </div>
+                <div style={{ position: 'relative', padding: '8px', borderRadius: '10px', background: '#fff', border: '1px dashed #9ab5a7' }}>
+                  {paymentConfig.upiQrUrl ? (
+                    <img src={paymentConfig.upiQrUrl} alt="UPI Payment QR Code" style={{ width: '208px', height: '208px', objectFit: 'contain', borderRadius: '6px', display: 'block' }} />
+                  ) : qrDataUrl ? (
+                    <img src={qrDataUrl} alt="UPI Payment QR Code" style={{ width: '208px', height: '208px', borderRadius: '6px', display: 'block' }} />
+                  ) : null}
+                </div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#053927', textAlign: 'center' }}>
+                  Pay exactly ₹{upiAmount}
+                </div>
+                <small style={{ color: '#4f5d50', fontSize: '0.74rem', textAlign: 'center', lineHeight: 1.4 }}>
+                  Scan with PhonePe, Google Pay, Paytm or any UPI app · Reservation held for 15 minutes
+                </small>
+              </div>
+              <ol style={{ width: '100%', margin: '2px 0 0', padding: '8px 12px 8px 26px', background: '#edf5f0', borderRadius: '8px', fontSize: '0.76rem', color: '#1b3a2b', lineHeight: 1.55 }}>
+                <li>Scan the QR above or tap a UPI app button to pay <strong>₹{upiAmount}</strong>.</li>
+                <li>Upload your <strong>payment screenshot</strong> below (JPG, PNG, or PDF).</li>
+                <li>Our smart scanner matches your <strong>Transaction / UTR ID</strong> and rejects repeated screenshots automatically.</li>
+              </ol>
             </div>
             <label className="form-field">
               <span>Upload payment screenshot (JPG, PNG or PDF, max 2 MB)</span>
@@ -615,7 +706,7 @@ export default function BookingClient() {
                 name="receipt"
                 type="file"
                 accept="image/jpeg,image/png,application/pdf"
-                onChange={e => setReceiptFile(e.target.files?.[0] || null)}
+                onChange={handleReceiptChange}
                 required
               />
             </label>
@@ -624,29 +715,88 @@ export default function BookingClient() {
                 <img src={receiptPreview} alt="Selected payment screenshot preview" style={{ maxHeight: '140px', borderRadius: '8px', border: '1px solid #d9dfd7' }} />
               </div>
             )}
+            {ocrScanning && (
+              <div style={{ marginBottom: '0.75rem', padding: '10px 12px', borderRadius: '8px', background: '#edf5f0', border: '1px solid #9ab5a7', fontSize: '0.82rem', color: '#075239' }} role="status">
+                <strong>{ocrStatusMsg || 'Scanning screenshot…'} ({ocrProgress}%)</strong>
+                <div style={{ marginTop: '6px', height: '6px', borderRadius: '999px', background: '#cfe2d8', overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: `${ocrProgress}%`, background: '#075239', transition: 'width .2s ease' }} />
+                </div>
+              </div>
+            )}
+            {!ocrScanning && ocrStatusMsg && !liveScanAnalysis && (
+              <p style={{ fontSize: '0.78rem', color: '#4f5d50', margin: '0 0 8px' }}>{ocrStatusMsg}</p>
+            )}
+            {liveScanAnalysis && (
+              <div
+                style={{
+                  marginBottom: '0.75rem',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  fontSize: '0.78rem',
+                  lineHeight: 1.5,
+                  border: `1px solid ${liveScanAnalysis.status === 'verified' ? '#0b6e4f' : liveScanAnalysis.status === 'failed' || liveScanAnalysis.status === 'mismatch' ? '#b42318' : '#b7791f'}`,
+                  background: liveScanAnalysis.status === 'verified' ? '#ecfdf3' : liveScanAnalysis.status === 'failed' || liveScanAnalysis.status === 'mismatch' ? '#fef3f2' : '#fffbeb',
+                  color: liveScanAnalysis.status === 'verified' ? '#054f31' : liveScanAnalysis.status === 'failed' || liveScanAnalysis.status === 'mismatch' ? '#7a271a' : '#7a4f01',
+                }}
+                role="status"
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, marginBottom: '4px' }}>
+                  <span>
+                    {liveScanAnalysis.status === 'verified'
+                      ? '✓ Screenshot Verified — Ready to Confirm'
+                      : liveScanAnalysis.status === 'failed'
+                        ? '✕ Failed Payment Detected'
+                        : liveScanAnalysis.status === 'mismatch'
+                          ? '✕ Transaction ID Mismatch'
+                          : '⚠ Screenshot Scanned — Manual Check May Apply'}
+                  </span>
+                  <span>Score: {liveScanAnalysis.score}/100</span>
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '16px' }}>
+                  <li>UPI App: <strong>{liveScanAnalysis.upiApp}</strong></li>
+                  <li>
+                    UTR / Ref ID: {liveScanAnalysis.utrMatched
+                      ? <strong>Matched ({transactionId.toUpperCase()}) ✓</strong>
+                      : liveScanAnalysis.detectedUtr
+                        ? <strong>Detected {liveScanAnalysis.detectedUtr}</strong>
+                        : 'Not clearly detected yet'}
+                  </li>
+                  <li>
+                    Amount: {liveScanAnalysis.amountMatched
+                      ? <strong>₹{upiAmount} Matched ✓</strong>
+                      : liveScanAnalysis.detectedAmount !== null
+                        ? <strong>Detected ₹{Number(liveScanAnalysis.detectedAmount).toFixed(2)}</strong>
+                        : 'Not clearly detected'}
+                  </li>
+                  <li>
+                    Status: <strong>{liveScanAnalysis.paymentState === 'success' ? 'Successful ✓' : liveScanAnalysis.paymentState === 'failed' ? 'FAILED ✕' : liveScanAnalysis.paymentState === 'pending' ? 'Pending' : 'Unclear'}</strong>
+                  </li>
+                </ul>
+              </div>
+            )}
             <label className="form-field">
               <span>Transaction / UTR reference (8–30 letters/digits)</span>
               <input
                 name="transactionId"
                 value={transactionId}
-                onChange={e => setTransactionId(e.target.value)}
+                onChange={e => setTransactionId(e.target.value.toUpperCase())}
                 pattern="[A-Za-z0-9]{8,30}"
                 minLength={8}
                 maxLength={30}
-                placeholder="Enter 12-digit UTR / UPI transaction ID"
+                placeholder="Auto-filled from screenshot or enter 12-digit UTR"
                 required
               />
             </label>
             <p style={{ fontSize: '12px', color: '#4f5d50', margin: '4px 0 10px' }}>
-              Your ticket is confirmed only after your uploaded payment screenshot and Transaction / UTR ID match. Duplicate screenshots or UTRs are rejected.
+              Your ticket is issued automatically when your unique screenshot and Transaction / UTR ID match. Repeated UTRs or screenshots are ignored immediately.
             </p>
             {formError && (
               <p className="dash-error" role="alert">
                 {formError}
               </p>
             )}
-            <button type="submit" className="button checkout-primary" disabled={busy}>
-              {busy ? 'Uploading & verifying…' : 'Submit payment & view my ticket →'}
+            <button type="submit" className="button checkout-primary" disabled={busy || ocrScanning}>
+              {ocrScanning ? 'Scanning screenshot…' : busy ? 'Verifying & issuing ticket…' : 'Verify payment & get my ticket →'}
             </button>
             <button
               type="button"
@@ -659,15 +809,21 @@ export default function BookingClient() {
           </form>
         ) : (
           <div className="booking-form" id="booking-ticket-confirmation">
-            <p className="checkout-kicker" style={{ color: '#075239' }}>Step 4 of 4 · Ticket confirmed</p>
+            <p className="checkout-kicker" style={{ color: '#075239' }}>
+              Step 4 of 4 · {paymentResult?.autoVerified ? 'Payment verified & ticket issued' : 'Ticket reserved'}
+            </p>
             <h2 id="booking-details-title">Your Ticket</h2>
             <p className="dash-success" role="status" style={{ margin: '8px 0 14px' }}>
-              Payment submitted · awaiting staff verification. You can check your result anytime with your mobile number — no login needed.
+              {paymentResult?.autoVerified
+                ? '✓ Payment screenshot & Transaction ID verified! Your ticket is confirmed and ready to download below.'
+                : 'Payment submitted · awaiting staff verification. You can check your result anytime with your mobile number — no login needed.'}
             </p>
             <div className="luxury-ticket-card" style={{ border: '2px solid #e2bd47', borderRadius: '16px', padding: '18px', background: 'linear-gradient(135deg,#053927 0%,#0a5a3d 55%,#083324 100%)', color: '#fff', marginBottom: '14px', boxShadow: '0 12px 28px rgba(5,57,39,.28)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid rgba(226,189,71,.45)', paddingBottom: '10px', marginBottom: '12px' }}>
                 <strong style={{ color: '#f5d76e', letterSpacing: '.06em', fontFamily: 'Georgia, serif', fontSize: '1.05rem' }}>✦ KERALA LOTTERY</strong>
-                <span style={{ padding: '4px 12px', borderRadius: '999px', border: '1px solid #e2bd47', background: 'rgba(226,189,71,.2)', color: '#f5e49b', fontSize: '10px', fontWeight: 700, letterSpacing: '.08em' }}>PAYMENT SUBMITTED</span>
+                <span style={{ padding: '4px 12px', borderRadius: '999px', border: '1px solid #e2bd47', background: paymentResult?.autoVerified ? 'rgba(16,185,129,.28)' : 'rgba(226,189,71,.2)', color: '#f5e49b', fontSize: '10px', fontWeight: 700, letterSpacing: '.08em' }}>
+                  {paymentResult?.autoVerified ? '✓ PAYMENT VERIFIED' : 'PAYMENT SUBMITTED'}
+                </span>
               </div>
               <div style={{ background: 'rgba(255,255,255,.08)', border: '1px dashed rgba(226,189,71,.5)', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px' }}>
                 <small style={{ display: 'block', fontSize: '10px', color: '#f0c950', fontWeight: 700, letterSpacing: '.1em' }}>TICKET NUMBER(S)</small>
@@ -696,7 +852,7 @@ export default function BookingClient() {
                 location: `${submittedDetails?.city || ''}, ${submittedDetails?.state || ''} - ${submittedDetails?.pincode || ''}`.trim(),
                 amount: upiAmount,
                 reference: transactionId,
-                status: transactionId ? 'PAYMENT SUBMITTED' : 'RESERVED',
+                status: paymentResult?.autoVerified ? 'PAYMENT VERIFIED' : transactionId ? 'PAYMENT SUBMITTED' : 'RESERVED',
                 bookingId: reservedBookings[0]?.id || '',
               })}
             >
@@ -713,7 +869,7 @@ export default function BookingClient() {
                 location: `${submittedDetails?.city || ''}, ${submittedDetails?.state || ''} - ${submittedDetails?.pincode || ''}`.trim(),
                 amount: upiAmount,
                 reference: transactionId,
-                status: transactionId ? 'PAYMENT SUBMITTED' : 'RESERVED',
+                status: paymentResult?.autoVerified ? 'PAYMENT VERIFIED' : transactionId ? 'PAYMENT SUBMITTED' : 'RESERVED',
                 bookingId: reservedBookings[0]?.id || '',
               })}
             >

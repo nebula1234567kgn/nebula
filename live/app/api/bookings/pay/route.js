@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { auth } from '../../../../lib/auth';
 import { db, identity } from '../../../../lib/db';
+import { analyzePaymentScreenshot, perceptualHashDistance } from '../../../../lib/payment-verifier';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store' };
 const json = (body, status = 200) => Response.json(body, { status, headers: privateHeaders });
@@ -13,8 +14,10 @@ function verifyGuestToken(userId, bookingIds, token) {
   const actual = Buffer.from(token.toLowerCase());
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 const maxReceiptBytes = 2 * 1024 * 1024;
+const MAX_PHASH_DISTANCE = 6; // Catches re-compressed / slightly resized repeated screenshots
 
 function matchesMagicBytes(buf, mime) {
   if (!buf || buf.length < 5) return false;
@@ -38,6 +41,8 @@ export async function POST(request) {
     let bookingIds = [];
     let transactionId = '';
     let guestToken = '';
+    let ocrText = '';
+    let receiptPhash = '';
     let receiptBuffer = null;
     let receiptType = null;
 
@@ -51,6 +56,10 @@ export async function POST(request) {
       }
       transactionId = typeof form.get('transactionId') === 'string' ? form.get('transactionId').trim() : '';
       guestToken = typeof form.get('guestToken') === 'string' ? form.get('guestToken').trim() : '';
+      ocrText = typeof form.get('ocrText') === 'string' ? form.get('ocrText').slice(0, 8000) : '';
+      const rawPhash = typeof form.get('receiptPhash') === 'string' ? form.get('receiptPhash').trim().toLowerCase() : '';
+      if (/^[0-9a-f]{16}$/.test(rawPhash)) receiptPhash = rawPhash;
+
       const file = form.get('receipt');
       if (!file || typeof file !== 'object' || !('size' in file) || file.size <= 0) {
         return json({ error: 'Please upload your payment screenshot for verification.' }, 400);
@@ -71,6 +80,9 @@ export async function POST(request) {
       bookingIds = Array.isArray(body?.bookingIds) ? body.bookingIds : [];
       transactionId = typeof body?.transactionId === 'string' ? body.transactionId.trim() : '';
       guestToken = typeof body?.guestToken === 'string' ? body.guestToken.trim() : '';
+      ocrText = typeof body?.ocrText === 'string' ? body.ocrText.slice(0, 8000) : '';
+      const rawPhash = typeof body?.receiptPhash === 'string' ? body.receiptPhash.trim().toLowerCase() : '';
+      if (/^[0-9a-f]{16}$/.test(rawPhash)) receiptPhash = rawPhash;
     }
 
     if (
@@ -82,18 +94,27 @@ export async function POST(request) {
       return json({ error: 'Invalid booking selection.' }, 400);
     }
 
-    if (!/^[A-Za-z0-9]{8,30}$/.test(transactionId)) {
+    transactionId = transactionId.toUpperCase();
+    if (!/^[A-Z0-9]{8,30}$/.test(transactionId)) {
       return json({ error: 'Enter a valid Transaction / UTR ID (8–30 letters or digits, no spaces).' }, 400);
     }
 
     const receiptHash = receiptBuffer ? createHash('sha256').update(receiptBuffer).digest('hex') : null;
 
     await db().query('SELECT expire_unpaid_reservations()');
+
+    // Read active UPI ID from site_settings (with fallback)
+    let expectedUpiId = '7828707526@ptaxis';
+    try {
+      const s = await db().query("SELECT value FROM site_settings WHERE key = 'upi_id' LIMIT 1");
+      if (s.rows[0]?.value) expectedUpiId = String(s.rows[0].value).trim();
+    } catch {}
+
     client = await db().connect();
     await client.query('BEGIN');
 
     const { rows: bookings } = await client.query(
-      `SELECT b.id, b.user_id, b.payment_status
+      `SELECT b.id, b.user_id, b.ticket_id, b.amount_paise, b.payment_status
        FROM bookings b
        WHERE b.id = ANY($1::uuid[])
        FOR UPDATE`,
@@ -119,14 +140,19 @@ export async function POST(request) {
       return json({ error: 'One or more bookings are no longer pending payment.' }, 409);
     }
 
+    // Advisory locks prevent race conditions on concurrent duplicate submissions
     await client.query('SELECT pg_advisory_xact_lock(hashtext(upper($1)))', [transactionId]);
     if (receiptHash) {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [receiptHash]);
     }
+    if (receiptPhash) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`phash:${receiptPhash}`]);
+    }
 
+    // 1. Exact duplicate UTR or SHA-256 screenshot check (excludes cancelled & disabled)
     const duplicate = await client.query(
-      `SELECT id FROM bookings
-       WHERE payment_status <> 'cancelled'
+      `SELECT id, transaction_id, receipt_hash FROM bookings
+       WHERE payment_status NOT IN ('cancelled', 'disabled')
          AND NOT (id = ANY($1::uuid[]))
          AND (
            upper(transaction_id) = upper($2)
@@ -144,8 +170,79 @@ export async function POST(request) {
     );
     if (duplicate.rows.length > 0 || duplicatePayment.rows.length > 0) {
       await client.query('ROLLBACK');
-      return json({ error: 'This Transaction / UTR ID or payment screenshot has already been used. Upload a unique valid payment proof.' }, 409);
+      return json({
+        error: 'Repeated payment detected: this Transaction / UTR ID or payment screenshot has already been used. Duplicate submissions are ignored.',
+        duplicate: true,
+        ocrStatus: 'duplicate',
+      }, 409);
     }
+
+    // 2. Near-duplicate visual screenshot check (64-bit dHash Hamming distance <= 6)
+    if (receiptPhash) {
+      const { rows: recentHashes } = await client.query(
+        `SELECT id, receipt_phash FROM bookings
+         WHERE receipt_phash IS NOT NULL
+           AND payment_status NOT IN ('cancelled', 'disabled')
+           AND NOT (id = ANY($1::uuid[]))
+         ORDER BY created_at DESC
+         LIMIT 500`,
+        [bookingIds]
+      );
+      const nearMatch = recentHashes.find(r => perceptualHashDistance(r.receipt_phash, receiptPhash) <= MAX_PHASH_DISTANCE);
+      if (nearMatch) {
+        await client.query('ROLLBACK');
+        return json({
+          error: 'Repeated screenshot detected: this payment image matches a previously submitted screenshot (even if cropped or re-saved). Duplicate submissions are ignored.',
+          duplicate: true,
+          ocrStatus: 'duplicate',
+        }, 409);
+      }
+    }
+
+    // 3. Run payment screenshot OCR analysis against DB total amount & active UPI ID
+    const totalPaise = bookings.reduce((sum, b) => sum + Number(b.amount_paise || 0), 0);
+    const expectedAmount = totalPaise / 100;
+    const verification = analyzePaymentScreenshot({
+      ocrText,
+      enteredUtr: transactionId,
+      expectedAmount,
+      expectedUpiId,
+    });
+
+    // Reject screenshots explicitly showing a failed / declined payment
+    if (verification.status === 'failed') {
+      await client.query('ROLLBACK');
+      return json({
+        error: 'Payment verification failed: the uploaded screenshot indicates a FAILED / DECLINED / CANCELLED payment.',
+        ocrStatus: 'failed',
+        verification,
+      }, 422);
+    }
+
+    // Reject screenshots explicitly showing a DIFFERENT Transaction / UTR ID
+    if (verification.status === 'mismatch') {
+      await client.query('ROLLBACK');
+      return json({
+        error: `Transaction ID mismatch: you entered ${transactionId}, but the screenshot shows ${verification.detectedUtr}. Please upload the exact screenshot matching your Transaction / UTR ID.`,
+        ocrStatus: 'mismatch',
+        verification,
+      }, 422);
+    }
+
+    // Auto-issue ticket when UTR is unique, screenshot is unique, OCR matched UTR clearly,
+    // and no failure/pending/amount contradiction was detected.
+    const autoVerified =
+      Boolean(receiptBuffer) &&
+      verification.status === 'verified' &&
+      verification.utrMatched &&
+      verification.paymentState !== 'failed' &&
+      verification.paymentState !== 'pending' &&
+      (verification.amountMatched || verification.detectedAmount === null);
+
+    const detectedAmountNum =
+      verification.detectedAmount !== null && Number.isFinite(Number(verification.detectedAmount))
+        ? Number(verification.detectedAmount)
+        : null;
 
     for (const b of bookings) {
       await client.query(
@@ -153,18 +250,78 @@ export async function POST(request) {
          SET transaction_id = $1,
              receipt_data = COALESCE($2, receipt_data),
              receipt_type = COALESCE($3, receipt_type),
-             receipt_hash = COALESCE($4, receipt_hash)
-         WHERE id = $5`,
-        [transactionId.toUpperCase(), receiptBuffer, receiptType, receiptHash, b.id]
+             receipt_hash = COALESCE($4, receipt_hash),
+             receipt_phash = COALESCE(NULLIF($5, ''), receipt_phash),
+             ocr_detected_utr = NULLIF($6, ''),
+             ocr_detected_amount = $7,
+             ocr_detected_app = NULLIF($8, ''),
+             ocr_status = $9,
+             ocr_score = $10,
+             ocr_notes = $11
+         WHERE id = $12`,
+        [
+          transactionId,
+          receiptBuffer,
+          receiptType,
+          receiptHash,
+          receiptPhash,
+          verification.detectedUtr || '',
+          detectedAmountNum,
+          verification.upiApp || '',
+          verification.status,
+          verification.score,
+          verification.summary.slice(0, 1000),
+          b.id,
+        ]
       );
-      await client.query(
-        `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'payment_submitted')`,
-        [ownerId, b.id]
-      );
+
+      if (autoVerified) {
+        await client.query(
+          `INSERT INTO payment_records (booking_id, amount_paise, method, reference, confirmed_by)
+           VALUES ($1, $2, 'offline', $3, $4)`,
+          [b.id, b.amount_paise, transactionId, 'auto-verifier']
+        );
+        await client.query(
+          `UPDATE bookings
+           SET payment_status = 'paid',
+               coupon_code = COALESCE(coupon_code, encode(gen_random_bytes(12), 'hex'))
+           WHERE id = $1`,
+          [b.id]
+        );
+        await client.query(
+          `UPDATE tickets SET status = 'sold', reserved_until = NULL WHERE id = $1`,
+          [b.ticket_id]
+        );
+        await client.query(
+          `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'auto_payment_verified')`,
+          ['auto-verifier', b.id]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO audit_log (actor_id, booking_id, action) VALUES ($1, $2, 'payment_submitted')`,
+          [ownerId, b.id]
+        );
+      }
     }
 
     await client.query('COMMIT');
-    return json({ ok: true, updated: bookings.length });
+    return json({
+      ok: true,
+      updated: bookings.length,
+      autoVerified,
+      paymentStatus: autoVerified ? 'paid' : 'pending',
+      verification: {
+        status: verification.status,
+        score: verification.score,
+        upiApp: verification.upiApp,
+        detectedUtr: verification.detectedUtr,
+        utrMatched: verification.utrMatched,
+        amountMatched: verification.amountMatched,
+        paymentState: verification.paymentState,
+        payeeMatched: verification.payeeMatched,
+        summary: verification.summary,
+      },
+    });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Payment submission failed', error);

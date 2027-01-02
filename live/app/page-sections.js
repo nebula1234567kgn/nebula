@@ -78,8 +78,8 @@ export function MobileResultChecker(){
       <small>{t.collection_name}</small>
       <strong>{t.ticket_code}</strong>
      </div>
-     <span className={'result-status-pill '+(t.result_expired?'is-expired':t.payment_status==='paid'?'is-paid':t.payment_submitted?'is-submitted':'is-pending')}>
-      {t.result_expired?'EXPIRED':t.payment_status==='paid'?(t.pending_announcement?'PAID · RESULT AT 2 PM IST':'PAYMENT VERIFIED'):t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase()}
+     <span className={'result-status-pill '+(t.disabled||t.payment_status==='disabled'?'is-expired':t.result_expired?'is-expired':t.payment_status==='paid'?'is-paid':t.payment_submitted?'is-submitted':'is-pending')}>
+      {t.disabled||t.payment_status==='disabled'?'DISABLED':t.result_expired?'EXPIRED':t.payment_status==='paid'?(t.pending_announcement?'PAID · RESULT AT 2 PM IST':'PAYMENT VERIFIED'):t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase()}
      </span>
     </div>
     <dl className="result-ticket-meta">
@@ -89,7 +89,7 @@ export function MobileResultChecker(){
      <div><dt>BOOKED</dt><dd>{new Date(t.booked_at).toLocaleDateString('en-IN')}</dd></div>
     </dl>
     <p className="result-ticket-note">
-     {t.result_expired?'Expired — results older than 7 days are automatically removed.':t.pending_announcement?'Result will be announced at 2:00 PM IST. Please check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket verified & active. No winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting staff verification. Result will be checked at 2:00 PM IST once confirmed.':'Pending payment · upload payment screenshot to activate your ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}
+     {t.disabled||t.payment_status==='disabled'?`Ticket disabled by admin${t.disabled_reason?`: ${t.disabled_reason}`:'.'}`:t.result_expired?'Expired — results older than 7 days are automatically removed.':t.pending_announcement?'Result will be announced at 2:00 PM IST. Please check back after 2:00 PM IST.':t.payment_status==='paid'?'Ticket verified & active. No winning match announced for this ticket.':t.payment_status==='pending'?(t.payment_submitted?'Payment submitted · awaiting staff verification. Result will be checked at 2:00 PM IST once confirmed.':'Pending payment · upload payment screenshot to activate your ticket.'):t.payment_status==='expired'?'Reservation expired.':'Booking cancelled.'}
     </p>
     <div style={{display:'flex',flexWrap:'wrap',gap:'10px',marginTop:'10px'}}>
      <button type="button" className="dash-plain" style={{margin:0,cursor:'pointer'}} onClick={()=>downloadTicketPdf({codes:[t.ticket_code],collectionName:t.collection_name||'Kerala Lottery',name:t.holder_name||'',mobile:data.phone,amount:(Number(t.amount_paise||0)/100).toFixed(2),status:t.result_expired?'EXPIRED':t.payment_status==='paid'?'PAYMENT VERIFIED':t.payment_submitted?'PAYMENT SUBMITTED':t.payment_status.toUpperCase(),bookingId:t.booking_id||'',dateText:t.booked_at})}>↓ Download Ticket (PDF)</button>
@@ -108,16 +108,65 @@ function nextDaily2pmIst(nowMs){
  if(nowMs>=target)target+=86400*1000;
  return new Date(target);
 }
-export function HomeJackpots({collection}) {
+export function HomeJackpots({collection, collections = []}) {
  const [now,setNow]=useState(null);
  useEffect(()=>{setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);
- const explicitDate=collection?.starts_at?new Date(collection.starts_at):null;
+ const featured=collections.find(c=>/daily/i.test(c.name))||collection||collections[0]||null;
+ const explicitDate=featured?.starts_at?new Date(featured.starts_at):null;
  const hasExplicit=explicitDate&&Number.isFinite(explicitDate.getTime());
  const date=hasExplicit?explicitDate:(now!==null?nextDaily2pmIst(now):null);
  const valid=date&&Number.isFinite(date.getTime());
  const remaining=valid&&now!==null?Math.max(0,Math.floor((date.getTime()-now)/1000)):null;
  const parts=remaining===null?null:[Math.floor(remaining/86400),Math.floor(remaining%86400/3600),Math.floor(remaining%3600/60),remaining%60];
- return <section className="reference-overview home-jackpots" id="events"><span className="page-kicker">✦ DAILY 2:00 PM RESULTS</span><h2>Live <em>Jackpots</em></h2><p>Daily results announced at 2:00 PM IST. Select your lucky numbers before draw time.</p><div className="jackpot-card"><div className="jackpot-art"><span>✦ KERALA LOTTERY</span><strong>YOUR NUMBER.<br/><em>YOUR MOMENT.</em></strong><small>PREMIUM LOTTERY · 18+</small></div><div className="jackpot-info"><div className="jackpot-heading"><div><span className="jackpot-tag">FEATURED COLLECTION</span><h3>{collection?.name||'Daily Bumper'}</h3></div><span className="jackpot-ticket-icon">▰</span></div><p className="jackpot-date">◷ &nbsp; Draw date: <strong>{valid?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(date):'Daily draw'}</strong></p><p className="jackpot-date">◷ &nbsp; Results time: <strong>{valid?new Intl.DateTimeFormat('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(date)+' IST':'02:00 PM IST'}</strong></p><div className="daily-timer-panel"><div className="daily-timer-head"><span className="live-dot" aria-hidden="true"/><b>NEXT DAILY DRAW COUNTDOWN</b><small>2:00 PM IST</small></div>{parts&&remaining>0?<div className="jackpot-countdown daily-timer-grid" aria-label="Countdown to daily 2 PM results">{parts.map((value,index)=><div className="daily-timer-box" key={index}><strong>{String(value).padStart(2,'0')}</strong><span>{['DAYS','HRS','MIN','SEC'][index]}</span></div>)}</div>:<div className="daily-timer-live">{remaining===0?'Results announcement live now!':'Loading live countdown…'}</div>}</div><div className="jackpot-bottom"><div><small>STARTING FROM</small><strong>{collection?`₹${(collection.price_paise/100).toFixed(0)}`:'₹50'}</strong></div><a className="jackpot-book" href="/booking">BOOK TICKETS <span>→</span></a></div></div></div></section>
+ const findCol=(re)=>collections.find(c=>re.test(c.name))||null;
+ const dailyCol=findCol(/daily/i);
+ const weeklyCol=findCol(/weekly/i);
+ const festivalCol=findCol(/festival/i);
+ const tierCards=[
+  {
+   tier:'daily',
+   badge:'DAILY DRAW',
+   eyebrow:'STANDARD COLLECTION',
+   title:dailyCol?.name||'Daily Bumper',
+   subtitle:'Fresh lucky numbers every day with fast 2:00 PM IST results.',
+   timeLabel:'Daily · 02:00 PM IST',
+   dateLabel:valid?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(date):'Every Day',
+   price:dailyCol?`₹${(Number(dailyCol.price_paise||5000)/100).toFixed(0)}`:'₹50',
+   prizeNote:'Top Prize · ₹1 Crore',
+   cta:'Book Daily Bumper',
+   href:dailyCol?`/booking?collection=${encodeURIComponent(dailyCol.id)}`:'/booking',
+   perks:['Instant digital ticket PDF/PNG','Mobile-number result check','Official daily 2:00 PM IST draw'],
+  },
+  {
+   tier:'weekly',
+   badge:'★ BEST VALUE',
+   eyebrow:'MOST POPULAR',
+   title:weeklyCol?.name||'Weekly Bumper',
+   subtitle:'Enhanced weekly bumper draw favored by repeat winners.',
+   timeLabel:'Weekly · 02:00 PM IST',
+   dateLabel:'Every Week Bumper',
+   price:weeklyCol?`₹${(Number(weeklyCol.price_paise||20000)/100).toFixed(0)}`:'₹200',
+   prizeNote:'Top Prize · ₹1 Crore',
+   cta:'Book Weekly Bumper',
+   href:weeklyCol?`/booking?collection=${encodeURIComponent(weeklyCol.id)}`:'/booking',
+   perks:['Priority weekly bumper pool','Higher tier bonus prizes','Auto-verified UPI checkout'],
+  },
+  {
+   tier:'vvip',
+   badge:'♛ VVIP · VVIP',
+   eyebrow:'VVIP EXCLUSIVE COLLECTION',
+   title:`${festivalCol?.name||'Festival Bumper'} VVIP`,
+   subtitle:'Our flagship grand-festival collector edition with elite presentation.',
+   timeLabel:'Special · 02:00 PM IST',
+   dateLabel:'Grand Festival Edition',
+   price:festivalCol?`₹${(Number(festivalCol.price_paise||50000)/100).toFixed(0)}`:'₹500',
+   prizeNote:'Grand Prize · ₹1 Crore+',
+   cta:'Book Festival VVIP',
+   href:festivalCol?`/booking?collection=${encodeURIComponent(festivalCol.id)}`:'/booking',
+   perks:['Luxury gold VVIP ticket & certificate','VIP priority support & tracking','Collector-series bumper allocation'],
+  },
+ ];
+ return <section className="reference-overview home-jackpots" id="events"><span className="page-kicker">✦ DAILY 2:00 PM RESULTS</span><h2>Live <em>Jackpots</em></h2><p>Daily results announced at 2:00 PM IST. Select your lucky numbers before draw time.</p><div className="jackpot-card"><div className="jackpot-art"><span>✦ KERALA LOTTERY</span><strong>YOUR NUMBER.<br/><em>YOUR MOMENT.</em></strong><small>PREMIUM LOTTERY · 18+</small></div><div className="jackpot-info"><div className="jackpot-heading"><div><span className="jackpot-tag">FEATURED COLLECTION</span><h3>{featured?.name||'Daily Bumper'}</h3></div><span className="jackpot-ticket-icon">▰</span></div><div className="jackpot-meta-strip"><div><small>◷ DRAW DATE</small><strong>{valid?new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(date):'Daily draw'}</strong></div><div><small>◷ RESULTS TIME</small><strong>{valid?new Intl.DateTimeFormat('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(date)+' IST':'02:00 PM IST'}</strong></div></div><div className="daily-timer-panel"><div className="daily-timer-head"><span className="live-dot" aria-hidden="true"/><b>NEXT DAILY DRAW COUNTDOWN</b><small>2:00 PM IST</small></div>{parts&&remaining>0?<div className="jackpot-countdown daily-timer-grid" aria-label="Countdown to daily 2 PM results">{parts.map((value,index)=><div className="daily-timer-box" key={index}><strong>{String(value).padStart(2,'0')}</strong><span>{['DAYS','HRS','MIN','SEC'][index]}</span></div>)}</div>:<div className="daily-timer-live">{remaining===0?'Results announcement live now!':'Loading live countdown…'}</div>}</div><div className="jackpot-bottom"><div><small>STARTING FROM</small><strong>{featured?`₹${(featured.price_paise/100).toFixed(0)}`:'₹50'}</strong></div><a className="jackpot-book" href={featured?`/booking?collection=${encodeURIComponent(featured.id)}`:'/booking'}>BOOK TICKETS <span>→</span></a></div></div></div><div className="collection-tiers-wrap" aria-label="Featured ticket collections">{tierCards.map(card=><article key={card.tier} className={`tier-card tier-${card.tier}`}><div className="tier-top"><span className="tier-eyebrow">{card.eyebrow}</span><span className="tier-badge">{card.badge}</span></div><h3 className="tier-title">{card.title}</h3><p className="tier-subtitle">{card.subtitle}</p><p className="tier-prize-pill">{card.prizeNote}</p><div className="tier-meta-grid"><div><small>◷ RESULT TIME</small><strong>{card.timeLabel}</strong><span>{card.dateLabel}</span></div><div className="tier-price-box"><small>TICKET PRICE</small><strong>{card.price}</strong><span>per ticket</span></div></div><ul className="tier-perks">{card.perks.map(p=><li key={p}>{p}</li>)}</ul><a className="tier-cta" href={card.href}>{card.cta} <span>→</span></a></article>)}</div></section>
 }
 export function QuickAccess(){
  const [tab,setTab]=useState('track');

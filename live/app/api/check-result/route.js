@@ -27,8 +27,6 @@ export async function GET(request) {
 
     const { todayIst, isAfter2pmIst } = getIstScheduleInfo();
 
-    // Only match admin-declared results (never system-rotation) that are published
-    // AND whose draw_date 2:00 PM IST release time has been reached.
     const { rows: tickets } = await db().query(
       `SELECT
          b.id AS booking_id,
@@ -38,6 +36,8 @@ export async function GET(request) {
          b.amount_paise,
          b.student_name AS holder_name,
          b.payment_status,
+         b.disabled_at,
+         b.disabled_reason,
          b.expired_at,
          (b.receipt_type IS NOT NULL OR b.transaction_id IS NOT NULL) AS payment_submitted,
          b.created_at AS booked_at,
@@ -68,13 +68,12 @@ export async function GET(request) {
     );
 
     const results = tickets.map(row => {
-      const status = row.expired_at ? 'expired' : row.payment_status;
-      const won = Boolean(row.result_id) && status === 'paid';
+      const isDisabled = row.payment_status === 'disabled' || Boolean(row.disabled_at);
+      const status = isDisabled ? 'disabled' : row.expired_at ? 'expired' : row.payment_status;
+      const won = !isDisabled && Boolean(row.result_id) && status === 'paid';
       const bookedOlderThanWeek = row.booked_at && (Date.now() - new Date(row.booked_at).getTime() > 7 * 86400 * 1000);
-      const resultExpired = status === 'paid' && !won && Boolean(bookedOlderThanWeek);
-      // Do not leak whether a scheduled result exists before 2:00 PM IST.
-      // Simply indicate that today's results are announced at 2:00 PM IST.
-      const pendingAnnouncement = status === 'paid' && !won && !resultExpired && !isAfter2pmIst;
+      const resultExpired = !isDisabled && status === 'paid' && !won && Boolean(bookedOlderThanWeek);
+      const pendingAnnouncement = !isDisabled && status === 'paid' && !won && !resultExpired && !isAfter2pmIst;
       return {
         booking_id: row.booking_id,
         ticket_code: row.ticket_code,
@@ -83,6 +82,8 @@ export async function GET(request) {
         draw_at: row.draw_at,
         amount_paise: row.amount_paise,
         payment_status: status,
+        disabled: isDisabled,
+        disabled_reason: isDisabled ? (row.disabled_reason || 'Disabled by admin.') : null,
         payment_submitted: row.payment_submitted,
         booked_at: row.booked_at,
         won,

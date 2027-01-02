@@ -133,8 +133,10 @@ function VerifyTicketContent() {
                 <strong style={{ fontSize: '22px', fontFamily: '"Courier New", monospace', color: '#075239' }}>
                   {ticket.ticket_code}
                 </strong>
-                <span className="dash-badge">
-                  {ticket.won
+                <span className="dash-badge" style={ticket.disabled || ticket.payment_status === 'disabled' ? { background: '#b42318', color: '#fff' } : undefined}>
+                  {ticket.disabled || ticket.payment_status === 'disabled'
+                    ? '⊘ DISABLED'
+                    : ticket.won
                     ? '★ WINNER'
                     : ticket.result_expired
                     ? 'EXPIRED'
@@ -151,7 +153,9 @@ function VerifyTicketContent() {
               </dl>
               {!ticket.won && (
                 <p style={{ marginTop: '12px', fontSize: '13px', color: '#4f5d50' }}>
-                  {ticket.result_expired
+                  {ticket.disabled || ticket.payment_status === 'disabled'
+                    ? `This ticket has been disabled by admin${ticket.disabled_reason ? `: ${ticket.disabled_reason}` : '.'}`
+                    : ticket.result_expired
                     ? 'Expired — results older than 7 days are automatically removed.'
                     : ticket.pending_announcement
                     ? 'Results are announced at 2:00 PM IST. Please scan again after 2:00 PM IST.'

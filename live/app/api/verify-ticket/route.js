@@ -26,7 +26,6 @@ export async function GET(request) {
     const { isAfter2pmIst } = getIstScheduleInfo();
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
 
-    // Fetch the booking matching the scanned ticket code (and optional booking ref UUID for exact match).
     const { rows } = await db().query(
       `SELECT
          b.id AS booking_id,
@@ -37,6 +36,8 @@ export async function GET(request) {
          b.pincode,
          b.amount_paise,
          b.payment_status,
+         b.disabled_at,
+         b.disabled_reason,
          b.coupon_code,
          b.transaction_id,
          b.expired_at,
@@ -77,13 +78,13 @@ export async function GET(request) {
       return json({ error: 'Ticket not found.' }, 404);
     }
 
-    const status = row.expired_at ? 'expired' : row.payment_status;
-    const won = Boolean(row.result_id) && status === 'paid';
+    const isDisabled = row.payment_status === 'disabled' || Boolean(row.disabled_at);
+    const status = isDisabled ? 'disabled' : row.expired_at ? 'expired' : row.payment_status;
+    const won = !isDisabled && Boolean(row.result_id) && status === 'paid';
     const bookedOlderThanWeek = row.booked_at && (Date.now() - new Date(row.booked_at).getTime() > 7 * 86400 * 1000);
-    const resultExpired = status === 'paid' && !won && Boolean(bookedOlderThanWeek);
-    const pendingAnnouncement = status === 'paid' && !won && !resultExpired && !isAfter2pmIst;
+    const resultExpired = !isDisabled && status === 'paid' && !won && Boolean(bookedOlderThanWeek);
+    const pendingAnnouncement = !isDisabled && status === 'paid' && !won && !resultExpired && !isAfter2pmIst;
 
-    // Mask mobile number slightly for public QR scan privacy (keep last 4 digits)
     const rawPhone = String(row.phone || '');
     const maskedPhone = rawPhone.length >= 4 ? `••••••${rawPhone.slice(-4)}` : '';
 
@@ -98,6 +99,8 @@ export async function GET(request) {
         collection_name: row.collection_name,
         amount_paise: row.amount_paise,
         payment_status: status,
+        disabled: isDisabled,
+        disabled_reason: isDisabled ? (row.disabled_reason || 'Disabled by admin.') : null,
         payment_submitted: row.payment_submitted,
         verification_code: row.coupon_code || '',
         booked_at: row.booked_at,

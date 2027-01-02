@@ -582,3 +582,296 @@ body:has(.booking-total) .whatsapp-float{bottom:92px}
 .result-ticket-meta dt{font-size:10px;font-weight:700;color:#5b6c61;letter-spacing:.08em}
 .result-ticket-meta dd{margin:2px 0 0;font-size:13px;font-weight:700;color:#15251c;overflow-wrap:anywhere}
 .result-ticket-note{margin:0;font-size:13px;color:#4a584f;line-height:1.45}
+
+
+/* === Premium Collector Tier Cards (Daily / Weekly BEST / Festival VVIP) === */
+.jackpot-meta-strip{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin:12px 0 14px;
+}
+.jackpot-meta-strip>div{
+  padding:10px 14px;
+  border-radius:12px;
+  background:linear-gradient(135deg,#f4f8f5,#eaf2ed);
+  border:1px solid #cdded3;
+}
+.jackpot-meta-strip small{
+  display:block;
+  font-size:.66rem;
+  font-weight:800;
+  letter-spacing:.1em;
+  color:#426152;
+  margin-bottom:3px;
+}
+.jackpot-meta-strip strong{
+  font-size:.98rem;
+  color:#053927;
+  font-weight:800;
+}
+
+.collection-tiers-wrap{
+  margin-top:26px;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:20px;
+  align-items:stretch;
+  text-align:left;
+}
+
+.tier-card{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  border-radius:20px;
+  padding:24px 22px 22px;
+  overflow:hidden;
+  transition:transform .25s ease,box-shadow .25s ease;
+}
+.tier-card:hover{
+  transform:translateY(-5px);
+}
+
+/* Normal Daily Card */
+.tier-daily{
+  background:linear-gradient(160deg,#ffffff 0%,#f5f9f6 100%);
+  border:1.5px solid #cbdcd1;
+  color:#11291e;
+  box-shadow:0 10px 26px rgba(5,57,39,.08);
+}
+.tier-daily:hover{
+  box-shadow:0 16px 36px rgba(5,57,39,.14);
+}
+.tier-daily .tier-badge{
+  background:#e6f2eb;
+  color:#075239;
+  border:1px solid #b9d7c5;
+}
+.tier-daily .tier-cta{
+  background:#075239;
+  color:#fff;
+}
+
+/* Weekly BEST VALUE Card */
+.tier-weekly{
+  background:linear-gradient(155deg,#064831 0%,#0b6b48 58%,#083e2b 100%);
+  border:2px solid #e2bd47;
+  color:#ffffff;
+  box-shadow:0 16px 38px rgba(5,57,39,.28),0 0 0 3px rgba(226,189,71,.18);
+}
+.tier-weekly:hover{
+  box-shadow:0 22px 46px rgba(5,57,39,.36),0 0 0 4px rgba(226,189,71,.28);
+}
+.tier-weekly .tier-eyebrow{color:#f5d76e}
+.tier-weekly .tier-subtitle{color:rgba(255,255,255,.86)}
+.tier-weekly .tier-badge{
+  background:linear-gradient(135deg,#f8df7c,#d8aa2d);
+  color:#1e1600;
+  border:1px solid #fff0aa;
+  box-shadow:0 4px 14px rgba(226,189,71,.4);
+}
+.tier-weekly .tier-prize-pill{
+  background:rgba(245,215,110,.16);
+  color:#ffe694;
+  border:1px solid rgba(245,215,110,.4);
+}
+.tier-weekly .tier-meta-grid>div{
+  background:rgba(255,255,255,.09);
+  border-color:rgba(226,189,71,.35);
+}
+.tier-weekly .tier-meta-grid small{color:#f5d76e}
+.tier-weekly .tier-meta-grid strong{color:#ffffff}
+.tier-weekly .tier-meta-grid span{color:rgba(255,255,255,.76)}
+.tier-weekly .tier-perks li{color:rgba(255,255,255,.9)}
+.tier-weekly .tier-perks li::before{color:#f5d76e}
+.tier-weekly .tier-cta{
+  background:linear-gradient(135deg,#f8df7c,#d8aa2d);
+  color:#1b1502;
+}
+
+/* Festival Bumper VVIP Ultra-Luxury Card */
+.tier-vvip{
+  background:linear-gradient(145deg,#121210 0%,#1f1b10 42%,#0c2e22 100%);
+  border:2.5px solid #f2ca52;
+  color:#fff8e1;
+  box-shadow:0 18px 44px rgba(15,12,2,.42),0 0 24px rgba(242,202,82,.26);
+}
+.tier-vvip::before{
+  content:'';
+  position:absolute;
+  inset:-2px;
+  background:radial-gradient(circle at 85% 15%,rgba(255,220,115,.22),transparent 48%),radial-gradient(circle at 12% 90%,rgba(16,185,129,.18),transparent 42%);
+  pointer-events:none;
+}
+.tier-vvip>*{position:relative;z-index:1}
+.tier-vvip:hover{
+  box-shadow:0 24px 54px rgba(15,12,2,.52),0 0 32px rgba(242,202,82,.42);
+}
+.tier-vvip .tier-eyebrow{color:#ffd966}
+.tier-vvip .tier-title{
+  background:linear-gradient(90deg,#fff3c4,#f5c84c,#d99a1e,#fff3c4);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+.tier-vvip .tier-subtitle{color:rgba(255,248,225,.82)}
+.tier-vvip .tier-badge{
+  background:linear-gradient(135deg,#fff0a8,#e6b422,#b8830b);
+  color:#1b1200;
+  border:1px solid #fff6c9;
+  box-shadow:0 4px 18px rgba(242,202,82,.5);
+  letter-spacing:.1em;
+}
+.tier-vvip .tier-prize-pill{
+  background:rgba(242,202,82,.15);
+  color:#ffe27a;
+  border:1px solid rgba(242,202,82,.55);
+}
+.tier-vvip .tier-meta-grid>div{
+  background:rgba(255,240,180,.07);
+  border-color:rgba(242,202,82,.42);
+}
+.tier-vvip .tier-meta-grid small{color:#ffd966}
+.tier-vvip .tier-meta-grid strong{color:#fff7d6}
+.tier-vvip .tier-meta-grid span{color:rgba(255,240,180,.74)}
+.tier-vvip .tier-perks li{color:rgba(255,248,225,.92)}
+.tier-vvip .tier-perks li::before{color:#ffd966}
+.tier-vvip .tier-cta{
+  background:linear-gradient(135deg,#fff0a8,#e6b422,#c48c0d);
+  color:#1a1200;
+  box-shadow:0 8px 22px rgba(242,202,82,.32);
+}
+
+.tier-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.tier-eyebrow{
+  font-size:.66rem;
+  font-weight:800;
+  letter-spacing:.12em;
+  color:#426152;
+}
+.tier-badge{
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:.66rem;
+  font-weight:800;
+  letter-spacing:.08em;
+  white-space:nowrap;
+}
+.tier-title{
+  margin:0 0 6px;
+  font-family:Georgia,serif;
+  font-size:1.55rem;
+  line-height:1.18;
+  font-weight:700;
+}
+.tier-subtitle{
+  margin:0 0 12px;
+  font-size:.86rem;
+  line-height:1.5;
+  color:#4a5d52;
+}
+.tier-prize-pill{
+  display:inline-flex;
+  align-self:flex-start;
+  margin:0 0 14px;
+  padding:5px 12px;
+  border-radius:999px;
+  background:#edf6f0;
+  color:#054f31;
+  border:1px solid #c5dfd0;
+  font-size:.74rem;
+  font-weight:800;
+  letter-spacing:.04em;
+}
+.tier-meta-grid{
+  display:grid;
+  grid-template-columns:1.25fr .95fr;
+  gap:10px;
+  margin-bottom:14px;
+}
+.tier-meta-grid>div{
+  padding:11px 12px;
+  border-radius:12px;
+  background:#f1f7f3;
+  border:1px solid #d1e2d7;
+}
+.tier-meta-grid small{
+  display:block;
+  font-size:.62rem;
+  font-weight:800;
+  letter-spacing:.1em;
+  color:#4a6859;
+  margin-bottom:3px;
+}
+.tier-meta-grid strong{
+  display:block;
+  font-size:.9rem;
+  font-weight:800;
+  color:#053927;
+  line-height:1.25;
+}
+.tier-meta-grid .tier-price-box strong{
+  font-size:1.35rem;
+  font-weight:900;
+  line-height:1.1;
+}
+.tier-meta-grid span{
+  display:block;
+  font-size:.68rem;
+  color:#5b6f63;
+  margin-top:2px;
+}
+.tier-perks{
+  list-style:none;
+  padding:0;
+  margin:0 0 18px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:.82rem;
+  flex:1;
+}
+.tier-perks li{
+  display:flex;
+  align-items:flex-start;
+  gap:7px;
+  color:#2b4236;
+}
+.tier-perks li::before{
+  content:'✓';
+  font-weight:900;
+  color:#075239;
+  flex-shrink:0;
+}
+.tier-cta{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:13px 18px;
+  border-radius:12px;
+  font-weight:800;
+  font-size:.86rem;
+  letter-spacing:.04em;
+  text-decoration:none;
+  transition:filter .2s ease,transform .2s ease;
+}
+.tier-cta:hover{
+  filter:brightness(1.06);
+  transform:translateY(-1px);
+}
+
+@media(max-width:960px){
+  .collection-tiers-wrap{grid-template-columns:1fr;max-width:480px;margin-left:auto;margin-right:auto}
+}
+@media(max-width:560px){
+  .jackpot-meta-strip,.tier-meta-grid{grid-template-columns:1fr}
+  .tier-card{padding:20px 18px}
+}
